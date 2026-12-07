@@ -1,0 +1,53 @@
+# Pillar 5: Google Cloud Build CI/CD Pipeline
+# 1. Lint & Unit Tests (deterministic math, repository, ADK SkillToolset loading)
+# 2. Build & Push immutable Docker image tagged by $SHORT_SHA
+# 3. Deploy to Cloud Run (uses --no-invoker-iam-check for Argolis org-policy compatibility)
+
+substitutions:
+  _REGION: us-central1
+  _SERVICE: meal-planner-api
+  _REPO: meal-planner
+
+steps:
+  - id: test
+    name: python:3.13-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install --no-cache-dir -e ".[dev]"
+        ruff check backend/
+        PYTHONPATH=backend pytest -v
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - backend/Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --no-invoker-iam-check
+      - --timeout=300
+      - --set-env-vars=ENV=staging,STORAGE_BACKEND=firestore,ENABLE_OTEL_CLOUD_TRACE=true,GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${_REGION}
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}

@@ -1,0 +1,198 @@
+"""Pillar 1: FastAPI SSE + Deterministic REST API + Mobile-First Web UI server."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+from collections.abc import AsyncIterator
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from google.genai import types
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from pydantic import BaseModel
+
+from app.agent import runner, session_service
+from app.config import get_settings
+from app.models import FridgeStatus
+from app.storage import get_repository
+from app.telemetry import log_audit_event, setup_telemetry
+
+settings = get_settings()
+
+# Ensure Google GenAI SDK picks up Vertex AI / API key settings from config
+os.environ.setdefault(
+    "GOOGLE_GENAI_USE_VERTEXAI", "TRUE" if settings.google_genai_use_vertexai else "FALSE"
+)
+os.environ.setdefault("GOOGLE_CLOUD_PROJECT", settings.google_cloud_project)
+os.environ.setdefault("GOOGLE_CLOUD_LOCATION", settings.google_cloud_location)
+if settings.google_api_key:
+    os.environ.setdefault("GOOGLE_API_KEY", settings.google_api_key)
+
+tracer = setup_telemetry()
+
+app = FastAPI(title="Meal Planner Agent", version="0.1.0")
+FastAPIInstrumentor.instrument_app(app)
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+
+def _resolve_user_id(request: Request) -> str:
+    """Resolve authenticated user_id (Firebase JWT in staging/prod; header/default in local dev)."""
+    return request.headers.get("X-User-Id") or settings.default_user_id
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: str | None = None
+    image_base64: str | None = None
+    image_mime_type: str = "image/jpeg"
+
+
+class FridgeStatusPatch(BaseModel):
+    status: FridgeStatus
+
+
+@app.get("/healthz")
+async def healthz() -> dict[str, str]:
+    return {"status": "ok", "model": settings.gemini_model, "storage": settings.storage_backend}
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/api/dashboard")
+async def get_dashboard(request: Request) -> dict[str, Any]:
+    """Deterministic dashboard snapshot (0 LLM tokens): daily budget, fridge, weekly insights, plan."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    today = date.today()
+    week_start = (today - timedelta(days=today.weekday())).isoformat()
+
+    daily = repo.get_daily_summary(user_id, today)
+    fridge = repo.list_fridge_items(user_id, include_consumed=False)
+    insights = repo.get_weekly_insights(user_id, today - timedelta(days=6), today)
+    plan = repo.get_weekly_plan(user_id, week_start)
+
+    fridge_out = []
+    for item in fridge:
+        days_left = (item.expires_at - today).days if item.expires_at else None
+        freshness = (
+            "expired"
+            if days_left is not None and days_left < 0
+            else "expiring_soon"
+            if days_left is not None and days_left <= 2
+            else "fresh"
+        )
+        fridge_out.append({**item.model_dump(mode="json"), "days_left": days_left, "freshness": freshness})
+
+    return {
+        "daily": daily.model_dump(mode="json"),
+        "fridge": fridge_out,
+        "insights": insights.model_dump(mode="json"),
+        "weekly_plan": plan.model_dump(mode="json") if plan else None,
+    }
+
+
+@app.delete("/api/actions/meals/{meal_id}")
+async def undo_meal_log(meal_id: str, request: Request) -> dict[str, Any]:
+    """Deterministic 1-tap Undo for auto-saved meal logs (feeds Auto-Save Undo Rate KPI)."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    deleted = repo.delete_meal_log(user_id, meal_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Meal log not found")
+    log_audit_event("meal_undo", user_id, meal_id=meal_id, undo_triggered=True)
+    return {"status": "deleted", "meal_id": meal_id}
+
+
+@app.patch("/api/actions/fridge/{item_id}")
+async def patch_fridge_item(
+    item_id: str, body: FridgeStatusPatch, request: Request
+) -> dict[str, Any]:
+    """Deterministic 1-tap fridge item status update."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    updated = repo.update_fridge_item_status(user_id, item_id, body.status)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Fridge item not found")
+    log_audit_event("fridge_status_updated", user_id, item_id=item_id, status=body.status)
+    return {"status": "ok", "item": updated.model_dump(mode="json")}
+
+
+@app.post("/api/chat/stream")
+async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
+    """Stream ADK Mono-Agent progress, structured UI cards, and final reply via SSE."""
+    user_id = _resolve_user_id(request)
+    session_id = body.session_id or f"sess_{uuid4().hex[:10]}"
+
+    existing = await session_service.get_session(
+        app_name=settings.app_name, user_id=user_id, session_id=session_id
+    )
+    if existing is None:
+        await session_service.create_session(
+            app_name=settings.app_name,
+            user_id=user_id,
+            session_id=session_id,
+            state={"user_id": user_id, "ui_cards": [], "turn_tool_calls": 0, "skills_loaded": []},
+        )
+    else:
+        existing.state["user_id"] = user_id
+        existing.state["ui_cards"] = []
+        existing.state["turn_tool_calls"] = 0
+
+    parts: list[types.Part] = [types.Part.from_text(text=body.message)]
+    if body.image_base64:
+        raw_b64 = body.image_base64.split(",", 1)[-1]
+        parts.append(
+            types.Part.from_bytes(
+                data=base64.b64decode(raw_b64), mime_type=body.image_mime_type
+            )
+        )
+    content = types.Content(role="user", parts=parts)
+
+    async def event_generator() -> AsyncIterator[str]:
+        def _sse(event: str, data: dict[str, Any]) -> str:
+            return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+        yield _sse("session", {"session_id": session_id})
+        final_text = ""
+
+        try:
+            with tracer.start_as_current_span("meal_agent.turn") as span:
+                async for event in runner.run_async(
+                    user_id=user_id, session_id=session_id, new_message=content
+                ):
+                    if event.content and event.content.parts:
+                        for part in event.content.parts:
+                            if getattr(part, "function_call", None):
+                                fc = part.function_call
+                                yield _sse("tool_call", {"name": fc.name})
+                            elif getattr(part, "text", None) and event.is_final_response():
+                                final_text += part.text
+
+                sess = await session_service.get_session(
+                    app_name=settings.app_name, user_id=user_id, session_id=session_id
+                )
+                cards = list(sess.state.get("ui_cards") or []) if sess else []
+                span.set_attribute("meal_agent.card_count", len(cards))
+
+                yield _sse(
+                    "final",
+                    {
+                        "session_id": session_id,
+                        "text": final_text.strip(),
+                        "cards": cards,
+                    },
+                )
+        except Exception as exc:  # noqa: BLE001  # pragma: no cover - runtime safety
+            yield _sse("error", {"message": str(exc)})
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

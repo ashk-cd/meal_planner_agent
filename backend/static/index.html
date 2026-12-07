@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meal Planner Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <!-- Top Header + Live Daily Calorie Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-2xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900">Meal Planner Agent</h1>
+          <p class="text-xs text-slate-500">ADK Mono-Agent · 5 Skills · Gemini 2.5 Flash</p>
+        </div>
+        <div id="kcalBadge" class="text-right">
+          <div class="text-sm font-semibold text-emerald-700">-- / -- kcal</div>
+          <div class="text-[11px] text-slate-500">Protein: --g</div>
+        </div>
+      </div>
+      <div class="mt-2 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+        <div id="kcalBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <!-- Navigation Tabs -->
+      <nav class="mt-3 grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium">
+        <button onclick="switchTab('chat')" id="tab-chat" class="py-1.5 rounded-lg bg-white shadow-sm text-slate-900">Chat</button>
+        <button onclick="switchTab('fridge')" id="tab-fridge" class="py-1.5 rounded-lg text-slate-600">Fridge</button>
+        <button onclick="switchTab('insights')" id="tab-insights" class="py-1.5 rounded-lg text-slate-600">Insights</button>
+        <button onclick="switchTab('plan')" id="tab-plan" class="py-1.5 rounded-lg text-slate-600">Plan</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-2xl w-full mx-auto flex-1 px-4 py-4 pb-28">
+    <!-- TAB 1: CHAT -->
+    <section id="view-chat" class="space-y-3">
+      <div class="flex flex-wrap gap-2">
+        <button onclick="sendQuick('What should I order for dinner tonight?')" class="text-xs bg-white border border-slate-200 hover:border-emerald-400 px-3 py-1.5 rounded-full shadow-xs">What to order next?</button>
+        <button onclick="sendQuick('Log lunch: ordered chicken rice and iced lemon tea, SGD 8.50')" class="text-xs bg-white border border-slate-200 hover:border-emerald-400 px-3 py-1.5 rounded-full shadow-xs">Log a meal</button>
+        <button onclick="sendQuick('Give me my weekly cooked vs ordered insights')" class="text-xs bg-white border border-slate-200 hover:border-emerald-400 px-3 py-1.5 rounded-full shadow-xs">Weekly insights</button>
+        <button onclick="sendQuick('Build a 7-day meal plan using my expiring fridge items')" class="text-xs bg-white border border-slate-200 hover:border-emerald-400 px-3 py-1.5 rounded-full shadow-xs">7-day plan</button>
+      </div>
+      <div id="messages" class="space-y-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 text-sm text-slate-700 shadow-xs">
+          Hi! Tell me what you ate, snap a photo of your plate or fridge, ask what to order next, or check your weekly cooked vs. ordered breakdown.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FRIDGE -->
+    <section id="view-fridge" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-700">Fridge &amp; Pantry Inventory</h2>
+        <button onclick="switchTab('chat'); sendQuick('I bought salmon fillets, avocado, and cherry tomatoes')" class="text-xs text-emerald-700 font-medium">+ Quick Add via Chat</button>
+      </div>
+      <div id="fridgeList" class="space-y-2"></div>
+    </section>
+
+    <!-- TAB 3: WEEKLY INSIGHTS -->
+    <section id="view-insights" class="hidden space-y-3">
+      <h2 class="text-sm font-semibold text-slate-700">Last 7 Days: Cooked vs. Ordered</h2>
+      <div id="insightsContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: WEEKLY PLAN -->
+    <section id="view-plan" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-700">This Week's Meal Plan</h2>
+        <button onclick="switchTab('chat'); sendQuick('Create and save a 7-day meal plan balancing cooking and ordering using my fridge items')" class="text-xs text-emerald-700 font-medium">Generate Plan</button>
+      </div>
+      <div id="planContainer" class="space-y-2"></div>
+    </section>
+  </main>
+
+  <!-- Fixed Bottom Chat Input -->
+  <footer id="chatFooter" class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-3">
+    <form id="chatForm" class="max-w-2xl mx-auto flex items-center gap-2">
+      <label class="cursor-pointer p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium" title="Upload plate or fridge photo">
+        Photo
+        <input id="photoInput" type="file" accept="image/*" class="hidden" onchange="onPhotoSelected(event)" />
+      </label>
+      <input id="chatInput" type="text" placeholder="Log a meal, update fridge, or ask what to order..."
+             class="flex-1 bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl">Send</button>
+    </form>
+    <div id="photoPreview" class="max-w-2xl mx-auto mt-1.5 hidden text-xs text-emerald-700"></div>
+  </footer>
+
+  <script>
+    let sessionId = null;
+    let pendingImageB64 = null;
+    let pendingImageMime = 'image/jpeg';
+
+    function switchTab(name) {
+      ['chat', 'fridge', 'insights', 'plan'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = t === name
+          ? 'py-1.5 rounded-lg bg-white shadow-sm text-slate-900'
+          : 'py-1.5 rounded-lg text-slate-600';
+      });
+      document.getElementById('chatFooter').classList.toggle('hidden', name !== 'chat');
+      if (name !== 'chat') refreshDashboard();
+    }
+
+    function onPhotoSelected(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      pendingImageMime = file.type || 'image/jpeg';
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingImageB64 = reader.result;
+        const p = document.getElementById('photoPreview');
+        p.textContent = `Attached: ${file.name} (will be analyzed by Gemini 2.5 Flash)`;
+        p.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function refreshDashboard() {
+      const res = await fetch('/api/dashboard');
+      const data = await res.json();
+      const d = data.daily;
+      const pct = Math.min(100, Math.round((d.consumed_kcal / Math.max(1, d.target_kcal)) * 100));
+      document.getElementById('kcalBadge').innerHTML = `
+        <div class="text-sm font-semibold ${d.remaining_kcal < 0 ? 'text-rose-600' : 'text-emerald-700'}">${d.consumed_kcal} / ${d.target_kcal} kcal</div>
+        <div class="text-[11px] text-slate-500">Left: ${d.remaining_kcal} kcal · Protein: ${d.protein_g}/${d.protein_target_g}g</div>`;
+      document.getElementById('kcalBar').style.width = `${pct}%`;
+
+      // Fridge tab
+      const fridgeEl = document.getElementById('fridgeList');
+      fridgeEl.innerHTML = data.fridge.length
+        ? data.fridge.map(i => `
+          <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium">${i.name} <span class="text-xs text-slate-500">(${i.quantity} ${i.unit})</span></div>
+              <div class="text-xs ${i.freshness === 'expiring_soon' ? 'text-amber-600 font-medium' : i.freshness === 'expired' ? 'text-rose-600 font-medium' : 'text-slate-500'}">
+                ${i.days_left !== null ? (i.days_left < 0 ? 'Expired' : `Expires in ${i.days_left}d`) : 'No expiry set'} · ${i.category}
+              </div>
+            </div>
+            <button onclick="markConsumed('${i.id}')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">Used</button>
+          </div>`).join('')
+        : '<div class="text-xs text-slate-500">Your fridge is empty. Tell the agent what groceries you bought!</div>';
+
+      // Insights tab
+      const ins = data.insights;
+      document.getElementById('insightsContainer').innerHTML = `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+            <div class="text-xs font-semibold text-emerald-700 uppercase">Cooked (${ins.cooked.meal_count})</div>
+            <div class="mt-1 text-xl font-bold">${ins.currency} ${ins.cooked.total_cost.toFixed(2)}</div>
+            <div class="text-xs text-slate-500">Avg ${ins.currency} ${ins.cooked.avg_cost_per_meal.toFixed(2)} / meal</div>
+            <div class="mt-1 text-xs text-slate-600">Effort: ${ins.cooked.total_effort_mins} mins (${ins.cooked.avg_effort_mins}m avg)</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+            <div class="text-xs font-semibold text-indigo-700 uppercase">Ordered (${ins.ordered.meal_count})</div>
+            <div class="mt-1 text-xl font-bold">${ins.currency} ${ins.ordered.total_cost.toFixed(2)}</div>
+            <div class="text-xs text-slate-500">Avg ${ins.currency} ${ins.ordered.avg_cost_per_meal.toFixed(2)} / meal</div>
+            <div class="mt-1 text-xs text-slate-600">Effort: ${ins.ordered.total_effort_mins} mins (${ins.ordered.avg_effort_mins}m avg)</div>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700">
+          <div><strong>Total Spend:</strong> ${ins.currency} ${ins.total_spend.toFixed(2)} / ${ins.weekly_budget.toFixed(0)} budget (${ins.budget_remaining >= 0 ? ins.currency + ' ' + ins.budget_remaining.toFixed(2) + ' left' : 'over budget'})</div>
+          <div><strong>Avg Daily Calories:</strong> ${ins.avg_daily_kcal} kcal vs ${ins.target_daily_kcal} kcal target</div>
+          <div><strong>Ordering Time Tradeoff:</strong> Saved ~${ins.effort_saved_by_ordering_mins} mins${ins.cost_per_hour_saved ? ` (~${ins.currency} ${ins.cost_per_hour_saved}/hr saved)` : ''}</div>
+        </div>`;
+
+      // Weekly Plan tab
+      const planEl = document.getElementById('planContainer');
+      if (data.weekly_plan && data.weekly_plan.slots.length) {
+        const p = data.weekly_plan;
+        planEl.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-600 flex justify-between">
+            <span>Cooked: <strong>${p.cooked_count}</strong> · Ordered: <strong>${p.ordered_count}</strong></span>
+            <span>Est: <strong>${ins.currency} ${p.total_estimated_cost}</strong> · ${p.total_effort_mins}m</span>
+          </div>` + p.slots.map(s => `
+          <div class="bg-white border border-slate-200 rounded-xl p-3 flex justify-between items-center text-xs">
+            <div>
+              <div class="font-semibold text-slate-900">${s.day} · ${s.meal_slot}</div>
+              <div class="text-slate-700">${s.title}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full font-medium ${s.source === 'cooked' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}">${s.source} · ${s.estimated_kcal} kcal</span>
+          </div>`).join('');
+      } else {
+        planEl.innerHTML = '<div class="text-xs text-slate-500">No weekly plan saved yet. Tap "Generate Plan" to build one!</div>';
+      }
+    }
+
+    async function undoMeal(mealId, btn) {
+      const res = await fetch(`/api/actions/meals/${mealId}`, { method: 'DELETE' });
+      if (res.ok) {
+        btn.textContent = 'Undone';
+        btn.disabled = true;
+        refreshDashboard();
+      }
+    }
+
+    async function markConsumed(itemId) {
+      await fetch(`/api/actions/fridge/${itemId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'consumed' }),
+      });
+      refreshDashboard();
+    }
+
+    function renderCard(card) {
+      const d = card.data || {};
+      if (card.type === 'MealLogConfirmCard') {
+        return `<div class="mt-2 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs">
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-emerald-900">${d.saved ? 'Auto-Saved Meal' : 'Confirm Meal Log'}: ${d.name}</span>
+            ${d.saved && d.id ? `<button onclick="undoMeal('${d.id}', this)" class="text-rose-600 hover:underline font-medium">Undo</button>` : ''}
+          </div>
+          <div class="mt-1 text-slate-700">${d.source} · ${d.calories} kcal · P ${d.protein_g}g · Est ${d.estimated_cost} · ${d.effort_mins}m effort</div>
+        </div>`;
+      }
+      if (card.type === 'WeeklyInsightsCard') {
+        return `<div class="mt-2 bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 text-xs space-y-1">
+          <div class="font-semibold text-indigo-900">Weekly Insights (${d.start_date} → ${d.end_date})</div>
+          <div>Cooked: ${d.cooked.meal_count} meals (${d.currency} ${d.cooked.total_cost}, ${d.cooked.total_effort_mins}m)</div>
+          <div>Ordered: ${d.ordered.meal_count} meals (${d.currency} ${d.ordered.total_cost}, ${d.ordered.total_effort_mins}m)</div>
+        </div>`;
+      }
+      return '';
+    }
+
+    function sendQuick(text) {
+      document.getElementById('chatInput').value = text;
+      document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+    }
+
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const msg = input.value.trim();
+      if (!msg && !pendingImageB64) return;
+      input.value = '';
+
+      const messagesEl = document.getElementById('messages');
+      messagesEl.insertAdjacentHTML('beforeend', `<div class="ml-auto max-w-[85%] bg-emerald-600 text-white rounded-2xl px-3.5 py-2.5 text-sm">${msg || '[Photo uploaded]'}</div>`);
+      const botDiv = document.createElement('div');
+      botDiv.className = 'bg-white border border-slate-200 rounded-2xl p-3.5 text-sm text-slate-800 shadow-xs whitespace-pre-wrap';
+      botDiv.textContent = 'Thinking...';
+      messagesEl.appendChild(botDiv);
+      window.scrollTo(0, document.body.scrollHeight);
+
+      const payload = { message: msg || 'Analyze this photo', session_id: sessionId };
+      if (pendingImageB64) {
+        payload.image_base64 = pendingImageB64;
+        payload.image_mime_type = pendingImageMime;
+        pendingImageB64 = null;
+        document.getElementById('photoPreview').classList.add('hidden');
+        document.getElementById('photoInput').value = '';
+      }
+
+      const res = await fetch('/api/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const chunks = buf.split('\n\n');
+        buf = chunks.pop();
+        for (const chunk of chunks) {
+          const evMatch = chunk.match(/^event:\s*(.+)$/m);
+          const dataMatch = chunk.match(/^data:\s*(.+)$/m);
+          if (!evMatch || !dataMatch) continue;
+          const ev = evMatch[1].trim();
+          const d = JSON.parse(dataMatch[1]);
+          if (ev === 'session') sessionId = d.session_id;
+          if (ev === 'tool_call') botDiv.textContent = `Running ${d.name}...`;
+          if (ev === 'final') {
+            botDiv.innerHTML = `<div>${(d.text || '').replace(/</g, '&lt;')}</div>` + (d.cards || []).map(renderCard).join('');
+            refreshDashboard();
+          }
+          if (ev === 'error') botDiv.textContent = `Error: ${d.message}`;
+        }
+      }
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+
+    refreshDashboard();
+  </script>
+</body>
+</html>
