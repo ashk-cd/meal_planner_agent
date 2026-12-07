@@ -270,7 +270,7 @@
     .nav-tabs {
       justify-self: center;
       display: inline-grid;
-      grid-template-columns: repeat(4, minmax(84px, auto));
+      grid-template-columns: repeat(5, minmax(72px, auto));
       gap: 4px;
       padding: 4px;
       background: var(--surface-muted);
@@ -309,6 +309,63 @@
     .nav-tab[data-tab="fridge"].is-active { background: #BFE2C6; }
     .nav-tab[data-tab="insights"].is-active { background: #F4C3D2; }
     .nav-tab[data-tab="plan"].is-active { background: #C9CDF0; }
+    .nav-tab[data-tab="profile"].is-active { background: #F5CBA7; }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .profile-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .profile-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .diet-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.1s ease;
+    }
+    .diet-chip.is-selected {
+      background: var(--tint-matcha);
+      color: #1B4727;
+      box-shadow: 1.5px 1.5px 0 var(--border);
+    }
+    .vendor-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--tint-amber);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .vendor-pill button {
+      background: none;
+      border: none;
+      color: var(--ink-2);
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 2px;
+    }
 
     .tab-count {
       display: inline-flex;
@@ -1863,7 +1920,7 @@
         grid-column: 1 / -1;
         justify-self: stretch;
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
       }
 
       .nav-tab {
@@ -2023,6 +2080,7 @@
           <button type="button" role="tab" aria-selected="false" data-tab="fridge" id="tab-fridge" class="nav-tab" onclick="switchTab('fridge')">Pantry <span id="pantryTabCount" class="tab-count tabular" hidden>0</span></button>
           <button type="button" role="tab" aria-selected="false" data-tab="insights" id="tab-insights" class="nav-tab" onclick="switchTab('insights')">Insights</button>
           <button type="button" role="tab" aria-selected="false" data-tab="plan" id="tab-plan" class="nav-tab" onclick="switchTab('plan')">Plan</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="profile" id="tab-profile" class="nav-tab" onclick="switchTab('profile')"><span id="profileTabLabel">Profile</span></button>
         </nav>
 
         <div class="header-meter tabular">
@@ -2211,6 +2269,102 @@
           </div>
           <div id="planContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
         </section>
+
+        <!-- TAB 5: PROFILE & SIGN-IN -->
+        <section id="view-profile" class="page-view" hidden aria-labelledby="tab-profile">
+          <div class="section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Account &amp; Sign In</h2>
+                <p id="authSubtitle" class="section-sub">Sign in with your email or handle to keep your own private pantry, meals &amp; preferences.</p>
+              </div>
+              <button id="signOutBtn" type="button" class="btn-tactile btn-berry mini-btn" hidden onclick="signOutUser()">Sign Out</button>
+            </div>
+            <form id="signInForm" onsubmit="signInUser(event)" class="profile-grid" style="margin-top:12px;">
+              <div class="profile-field">
+                <label class="profile-label" for="authEmail">Email or Handle</label>
+                <input id="authEmail" type="text" required class="field" placeholder="e.g. ashmita@gmail.com" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="authName">Display Name</label>
+                <input id="authName" type="text" class="field" placeholder="e.g. Ashmita" />
+              </div>
+              <div style="grid-column: 1 / -1; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span id="signedInBadge" class="muted-note">Currently using guest workspace</span>
+                <button id="signInSubmitBtn" type="submit" class="btn-tactile btn-primary mini-btn">Sign In / Switch</button>
+              </div>
+            </form>
+          </div>
+
+          <form id="profileForm" onsubmit="saveProfileForm(event)" class="section-card" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Nutrition, Budget &amp; Dietary Preferences</h2>
+                <p class="section-sub">Chef Dumpling uses these on every turn to tailor meals, calories, and ordering picks.</p>
+              </div>
+              <button id="saveProfileBtn" type="submit" class="btn-tactile btn-matcha mini-btn">Save Profile</button>
+            </div>
+
+            <div class="profile-grid">
+              <div class="profile-field">
+                <label class="profile-label" for="profKcal">Daily Calories (kcal)</label>
+                <input id="profKcal" type="number" min="800" max="5000" step="50" class="field" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profProtein">Protein Goal (g)</label>
+                <input id="profProtein" type="number" min="20" max="350" class="field" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profCarbs">Carbs Goal (g)</label>
+                <input id="profCarbs" type="number" min="20" max="500" class="field" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profFat">Fat Goal (g)</label>
+                <input id="profFat" type="number" min="15" max="200" class="field" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profBudget">Weekly Food Budget</label>
+                <input id="profBudget" type="number" min="10" step="5" class="field" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profCurrency">Currency</label>
+                <select id="profCurrency" class="field">
+                  <option value="SGD">SGD</option>
+                  <option value="USD">USD</option>
+                  <option value="INR">INR</option>
+                  <option value="EUR">EUR</option>
+                  <option value="GBP">GBP</option>
+                </select>
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profEffort">Daily Cook Cap (mins)</label>
+                <input id="profEffort" type="number" min="0" max="180" step="5" class="field" />
+              </div>
+              <div class="profile-field">
+                <label class="profile-label" for="profLocation">Home Location</label>
+                <input id="profLocation" type="text" class="field" placeholder="e.g. Singapore" />
+              </div>
+            </div>
+
+            <div>
+              <div class="profile-label" style="margin-bottom:6px;">Dietary Preferences &amp; Allergies</div>
+              <div id="dietChipsContainer" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <input id="customDietInput" type="text" class="field" style="flex:1;" placeholder="Add custom rule (e.g. No cilantro, Light dinners)..." />
+                <button type="button" class="btn-tactile btn-soft mini-btn" onclick="addCustomDietRule()">+ Add</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="profile-label" style="margin-bottom:6px;">Favorite Go-To Restaurants / Vendors</div>
+              <div id="vendorPillsContainer" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+              <div style="display:flex;gap:6px;">
+                <input id="customVendorInput" type="text" class="field" style="flex:1;" placeholder="Add favorite spot (e.g. Daily Cut, Grain)..." />
+                <button type="button" class="btn-tactile btn-soft mini-btn" onclick="addFavoriteVendor()">+ Add</button>
+              </div>
+            </div>
+          </form>
+        </section>
       </main>
 
       <!-- Desktop Live Kitchen Snapshot Sidebar -->
@@ -2329,8 +2483,29 @@
       return `${esc(currency || 'SGD')} ${(Number(amount) || 0).toFixed(2)}`;
     }
 
+    const _nativeFetch = window.fetch.bind(window);
+    window.fetch = (input, init = {}) => {
+      const url = typeof input === 'string' ? input : input?.url || '';
+      const uid = localStorage.getItem('munch_user_id');
+      if (uid && url.startsWith('/api/')) {
+        const headers = new Headers(init.headers || {});
+        if (!headers.has('X-User-Id')) headers.set('X-User-Id', uid);
+        return _nativeFetch(input, { ...init, headers });
+      }
+      return _nativeFetch(input, init);
+    };
+
+    const PRESET_DIETARY_RULES = [
+      'Vegetarian', 'Vegan', 'Pescatarian', 'Halal',
+      'Gluten-Free', 'Dairy-Free', 'Nut Allergy', 'Shellfish Allergy',
+      'High-Protein', 'Low-Carb', 'No Pork', 'No Beef',
+    ];
+    let currentProfile = null;
+    let draftDietRules = [];
+    let draftVendors = [];
+
     function switchTab(name) {
-      ['chat', 'fridge', 'insights', 'plan'].forEach((t) => {
+      ['chat', 'fridge', 'insights', 'plan', 'profile'].forEach((t) => {
         const view = document.getElementById(`view-${t}`);
         const btn = document.getElementById(`tab-${t}`);
         const active = t === name;
@@ -2339,6 +2514,159 @@
         btn.setAttribute('aria-selected', String(active));
       });
       if (name !== 'chat') refreshDashboard();
+    }
+
+    function updateAuthBadge(profile) {
+      const uid = localStorage.getItem('munch_user_id');
+      const labelEl = document.getElementById('profileTabLabel');
+      const badgeEl = document.getElementById('signedInBadge');
+      const outBtn = document.getElementById('signOutBtn');
+      const emailIn = document.getElementById('authEmail');
+      const nameIn = document.getElementById('authName');
+      if (uid) {
+        const name = (profile && profile.display_name) || localStorage.getItem('munch_display_name') || uid;
+        const email = (profile && profile.email) || localStorage.getItem('munch_email') || uid;
+        labelEl.textContent = name.split(' ')[0].slice(0, 10);
+        badgeEl.textContent = `Signed in as ${name} (${email})`;
+        outBtn.hidden = false;
+        if (!emailIn.value) emailIn.value = email;
+        if (!nameIn.value) nameIn.value = name;
+      } else {
+        labelEl.textContent = 'Profile';
+        badgeEl.textContent = 'Currently using guest workspace';
+        outBtn.hidden = true;
+      }
+    }
+
+    function renderDietChips() {
+      const all = Array.from(new Set([...PRESET_DIETARY_RULES, ...draftDietRules]));
+      const container = document.getElementById('dietChipsContainer');
+      container.innerHTML = all.map((rule) => {
+        const selected = draftDietRules.some((r) => r.toLowerCase() === rule.toLowerCase());
+        return `<button type="button" class="diet-chip ${selected ? 'is-selected' : ''}" onclick="toggleDietRule('${esc(rule)}')">${selected ? '✓ ' : ''}${esc(rule)}</button>`;
+      }).join('');
+    }
+
+    function renderVendorPills() {
+      const container = document.getElementById('vendorPillsContainer');
+      container.innerHTML = draftVendors.length
+        ? draftVendors.map((v, i) => `<span class="vendor-pill">${esc(v)} <button type="button" onclick="removeFavoriteVendor(${i})" aria-label="Remove ${esc(v)}">&times;</button></span>`).join('')
+        : '<span class="muted-note">No favorite spots saved yet.</span>';
+    }
+
+    function renderProfile(profile) {
+      if (!profile) return;
+      currentProfile = profile;
+      updateAuthBadge(profile);
+      document.getElementById('profKcal').value = profile.daily_kcal_target ?? 1900;
+      document.getElementById('profProtein').value = profile.protein_target_g ?? 120;
+      document.getElementById('profCarbs').value = profile.carbs_target_g ?? 180;
+      document.getElementById('profFat').value = profile.fat_target_g ?? 65;
+      document.getElementById('profBudget').value = profile.weekly_food_budget ?? 140;
+      document.getElementById('profCurrency').value = profile.currency || 'SGD';
+      document.getElementById('profEffort').value = profile.default_effort_budget_mins_per_day ?? 25;
+      document.getElementById('profLocation').value = profile.home_location || 'Singapore';
+      draftDietRules = Array.isArray(profile.dietary_rules) ? [...profile.dietary_rules] : [];
+      draftVendors = Array.isArray(profile.favorite_vendors) ? [...profile.favorite_vendors] : [];
+      renderDietChips();
+      renderVendorPills();
+    }
+
+    function toggleDietRule(rule) {
+      const idx = draftDietRules.findIndex((r) => r.toLowerCase() === rule.toLowerCase());
+      if (idx >= 0) draftDietRules.splice(idx, 1);
+      else draftDietRules.push(rule);
+      renderDietChips();
+    }
+
+    function addCustomDietRule() {
+      const input = document.getElementById('customDietInput');
+      const val = input.value.trim();
+      if (!val) return;
+      if (!draftDietRules.some((r) => r.toLowerCase() === val.toLowerCase())) {
+        draftDietRules.push(val);
+      }
+      input.value = '';
+      renderDietChips();
+    }
+
+    function addFavoriteVendor() {
+      const input = document.getElementById('customVendorInput');
+      const val = input.value.trim();
+      if (!val) return;
+      if (!draftVendors.some((v) => v.toLowerCase() === val.toLowerCase())) {
+        draftVendors.push(val);
+      }
+      input.value = '';
+      renderVendorPills();
+    }
+
+    function removeFavoriteVendor(idx) {
+      draftVendors.splice(idx, 1);
+      renderVendorPills();
+    }
+
+    async function signInUser(e) {
+      e.preventDefault();
+      const rawEmail = document.getElementById('authEmail').value.trim().toLowerCase();
+      const rawName = document.getElementById('authName').value.trim();
+      if (!rawEmail) return;
+      const slug = rawEmail.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'user';
+      const userId = `u-${slug}`;
+      const displayName = rawName || rawEmail.split('@')[0];
+      localStorage.setItem('munch_user_id', userId);
+      localStorage.setItem('munch_email', rawEmail);
+      localStorage.setItem('munch_display_name', displayName);
+      sessionId = null;
+
+      await fetch('/api/actions/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: displayName, email: rawEmail }),
+      });
+      await refreshDashboard();
+    }
+
+    async function signOutUser() {
+      localStorage.removeItem('munch_user_id');
+      localStorage.removeItem('munch_email');
+      localStorage.removeItem('munch_display_name');
+      document.getElementById('authEmail').value = '';
+      document.getElementById('authName').value = '';
+      sessionId = null;
+      await refreshDashboard();
+    }
+
+    async function saveProfileForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('saveProfileBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/actions/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            daily_kcal_target: parseInt(document.getElementById('profKcal').value, 10) || 1900,
+            protein_target_g: parseInt(document.getElementById('profProtein').value, 10) || 120,
+            carbs_target_g: parseInt(document.getElementById('profCarbs').value, 10) || 180,
+            fat_target_g: parseInt(document.getElementById('profFat').value, 10) || 65,
+            weekly_food_budget: parseFloat(document.getElementById('profBudget').value) || 140,
+            currency: document.getElementById('profCurrency').value,
+            default_effort_budget_mins_per_day: parseInt(document.getElementById('profEffort').value, 10) || 25,
+            home_location: document.getElementById('profLocation').value.trim() || 'Singapore',
+            dietary_rules: draftDietRules,
+            favorite_vendors: draftVendors,
+          }),
+        });
+        if (!res.ok) throw new Error('Save failed');
+        btn.textContent = 'Saved ✓';
+        await refreshDashboard();
+        setTimeout(() => { btn.disabled = false; btn.textContent = 'Save Profile'; }, 1400);
+      } catch {
+        btn.disabled = false;
+        btn.textContent = 'Retry Save';
+      }
     }
 
     function togglePantryForm() {
@@ -2453,6 +2781,7 @@
         return;
       }
 
+      if (data.profile) renderProfile(data.profile);
       const d = data.daily;
       const ins = data.insights;
       const fridge = data.fridge || [];

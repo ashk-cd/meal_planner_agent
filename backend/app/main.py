@@ -98,11 +98,17 @@ class MealConfirmCreate(BaseModel):
 
 
 class ProfilePatch(BaseModel):
+    display_name: str | None = None
+    email: str | None = None
     weekly_food_budget: float | None = None
     daily_kcal_target: int | None = None
     protein_target_g: int | None = None
+    carbs_target_g: int | None = None
+    fat_target_g: int | None = None
     currency: str | None = None
+    default_effort_budget_mins_per_day: int | None = None
     dietary_rules: list[str] | None = None
+    favorite_vendors: list[str] | None = None
     home_location: str | None = None
 
 
@@ -130,6 +136,7 @@ async def get_dashboard(request: Request) -> dict[str, Any]:
     today = date.today()
     week_start = (today - timedelta(days=today.weekday())).isoformat()
 
+    profile = repo.get_profile(user_id)
     daily = repo.get_daily_summary(user_id, today)
     fridge = repo.list_fridge_items(user_id, include_consumed=False)
     insights = repo.get_weekly_insights(user_id, today - timedelta(days=6), today)
@@ -148,6 +155,7 @@ async def get_dashboard(request: Request) -> dict[str, Any]:
         fridge_out.append({**item.model_dump(mode="json"), "days_left": days_left, "freshness": freshness})
 
     return {
+        "profile": profile.model_dump(mode="json"),
         "daily": daily.model_dump(mode="json"),
         "fridge": fridge_out,
         "insights": insights.model_dump(mode="json"),
@@ -173,20 +181,32 @@ async def save_plan_direct(body: WeeklyPlanSaveBody, request: Request) -> dict[s
 
 @app.patch("/api/actions/profile")
 async def patch_profile(body: ProfilePatch, request: Request) -> dict[str, Any]:
-    """Deterministic 1-tap profile update (weekly budget, daily calorie target, currency, etc.)."""
+    """Deterministic 1-tap profile update (account info, weekly budget, goals, dietary preferences, vendors)."""
     user_id = _resolve_user_id(request)
     repo = get_repository()
     profile = repo.get_profile(user_id)
+    if body.display_name is not None:
+        profile.display_name = body.display_name.strip()
+    if body.email is not None:
+        profile.email = body.email.strip().lower()
     if body.weekly_food_budget is not None and body.weekly_food_budget > 0:
         profile.weekly_food_budget = round(float(body.weekly_food_budget), 2)
     if body.daily_kcal_target is not None and body.daily_kcal_target > 0:
         profile.daily_kcal_target = int(body.daily_kcal_target)
     if body.protein_target_g is not None and body.protein_target_g > 0:
         profile.protein_target_g = int(body.protein_target_g)
+    if body.carbs_target_g is not None and body.carbs_target_g > 0:
+        profile.carbs_target_g = int(body.carbs_target_g)
+    if body.fat_target_g is not None and body.fat_target_g > 0:
+        profile.fat_target_g = int(body.fat_target_g)
     if body.currency:
         profile.currency = body.currency.strip().upper()
+    if body.default_effort_budget_mins_per_day is not None and body.default_effort_budget_mins_per_day >= 0:
+        profile.default_effort_budget_mins_per_day = int(body.default_effort_budget_mins_per_day)
     if body.dietary_rules is not None:
         profile.dietary_rules = [r.strip() for r in body.dietary_rules if r.strip()]
+    if body.favorite_vendors is not None:
+        profile.favorite_vendors = [v.strip() for v in body.favorite_vendors if v.strip()]
     if body.home_location:
         profile.home_location = body.home_location.strip()
     saved = repo.save_profile(profile)

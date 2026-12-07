@@ -33,6 +33,8 @@ class ToolResult(BaseModel):
 
 class UserProfile(BaseModel):
     user_id: str
+    display_name: str = ""
+    email: str = ""
     daily_kcal_target: int = 1900
     protein_target_g: int = 120
     carbs_target_g: int = 180
