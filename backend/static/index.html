@@ -655,10 +655,19 @@
       color: var(--ink);
     }
 
+    .chat-context-bar .btn-link {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     .chat-context-text {
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+    }
+
+    .chat-context-text > span:last-child {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -2517,7 +2526,7 @@
         ctxBar.innerHTML = `
           <span class="chat-context-text">
             <span class="chat-context-dot" aria-hidden="true"></span>
-            <span>${fmtNum(Math.max(0, d.remaining_kcal))} kcal left today &middot; ${fmtMoney(ins.currency, ins.weekly_budget)} weekly budget</span>
+            <span>Pantry is empty &mdash; add staples for smarter picks</span>
           </span>
           <button type="button" class="btn-link" onclick="switchTab('fridge')">Stock pantry &rarr;</button>`;
       }
