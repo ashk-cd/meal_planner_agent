@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # Model & Vertex AI configuration (Gemini 4 Neon runs on the global Vertex AI endpoint)
     gemini_model: str = "gemini-4-neon"
     google_genai_use_vertexai: bool = True
-    google_cloud_project: str = "ces-japac-demos"
+    google_cloud_project: str = "your-gcp-project-id"
     google_cloud_location: str = "global"
     google_api_key: str | None = None
 
