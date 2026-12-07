@@ -10,7 +10,13 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from app.agent import after_tool_callback, before_tool_callback, schedule_memory_consolidation
+from app.agent import (
+    after_tool_callback,
+    before_tool_callback,
+    create_meal_planner_agent,
+    route_model_for_request,
+    schedule_memory_consolidation,
+)
 from app.models import FridgeItemInput, GroceryItemInput, WeeklyPlanSlotInput
 from app.pii import PIIRedactor, redact_pii
 from app.telemetry import _JsonLogFormatter
@@ -130,3 +136,31 @@ def test_golden_eval_harness_passes_all_cases() -> None:
     report = mod.run_evalset()
     assert report["total"] >= 10
     assert report["pass_rate"] == 1.0
+
+
+def test_multi_agent_topology_and_dynamic_model_routing() -> None:
+    agent = create_meal_planner_agent()
+    sub_names = {sa.name for sa in agent.sub_agents}
+    assert sub_names == {"weekly_planner_agent", "weekly_insights_agent"}
+
+    fast_model, fast_tier, _ = route_model_for_request("what's in my fridge")
+    assert fast_tier == "fast_lookup"
+    assert fast_model == "gemini-2.5-flash"
+
+    plan_model, plan_tier, plan_thinking = route_model_for_request("Create a 7-day meal plan for this week")
+    assert plan_tier == "planning_deep"
+    assert plan_model == "gemini-4-neon"
+    assert plan_thinking is not None
+
+    vis_model, vis_tier, _ = route_model_for_request("Analyze this photo", has_image=True)
+    assert vis_tier == "multimodal_vision"
+    assert vis_model == "gemini-4-neon"
+
+
+def test_secret_manager_loader_env_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.secrets import get_secret
+
+    get_secret.cache_clear()
+    monkeypatch.setenv("MEAL_PLANNER_TEST_SECRET", "top-secret-value")
+    assert get_secret("meal-planner-test-secret", project_id="your-gcp-project-id") == "top-secret-value"
+    get_secret.cache_clear()

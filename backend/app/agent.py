@@ -27,6 +27,13 @@ from app.config import get_settings
 from app.storage import get_repository
 from app.telemetry import hash_user_id, log_audit_event, log_tool_intent, log_tool_outcome
 from app.tools import ALL_MEAL_TOOLS
+from app.tools.meal_tools import (
+    compute_weekly_insights,
+    get_daily_summary,
+    get_fridge_inventory,
+    get_weekly_plan,
+    save_weekly_plan,
+)
 
 logger = logging.getLogger("meal_agent.orchestration")
 tracer = trace.get_tracer("meal-planner-agent")
@@ -83,19 +90,78 @@ def _build_live_context_header(user_id: str) -> str:
     )
 
 
+def route_model_for_request(
+    user_text: str, has_image: bool = False
+) -> tuple[str, str, types.ThinkingLevel | None]:
+    """Dynamic model & thinking-tier router based on task complexity.
+
+    Returns `(model_id, routing_tier, thinking_level)`:
+    - Deep multi-constraint 7-day planning -> `gemini_planning_model` (Gemini 4 Neon, MEDIUM thinking)
+    - Multimodal vision or daily recommendations -> `gemini_model` (Gemini 4 Neon, LOW thinking)
+    - Lightweight deterministic lookups (status/summary/pantry list) -> `gemini_fast_model` (Gemini 2.5 Flash)
+    """
+    settings = get_settings()
+    low = (user_text or "").lower()
+
+    if any(k in low for k in ("7-day", "7 day", "weekly plan", "meal plan", "weekly menu", "plan my week")):
+        return settings.gemini_planning_model, "planning_deep", types.ThinkingLevel.MEDIUM
+
+    if has_image:
+        return settings.gemini_model, "multimodal_vision", types.ThinkingLevel.LOW
+
+    lightweight_triggers = (
+        "how many calories left",
+        "what is in my fridge",
+        "what's in my fridge",
+        "show my pantry",
+        "daily summary",
+        "weekly insights",
+    )
+    if any(k in low for k in lightweight_triggers) and len(low) < 90:
+        return settings.gemini_fast_model, "fast_lookup", None
+
+    return settings.gemini_model, "standard_chat", types.ThinkingLevel.LOW
+
+
+def _extract_latest_user_turn(llm_request: LlmRequest) -> tuple[str, bool]:
+    """Extract latest user message text and whether it includes an image attachment."""
+    text_parts: list[str] = []
+    has_image = False
+    for content in reversed(llm_request.contents or []):
+        if getattr(content, "role", None) == "user":
+            for part in content.parts or []:
+                if getattr(part, "text", None):
+                    text_parts.append(part.text)
+                if getattr(part, "inline_data", None) or getattr(part, "file_data", None):
+                    has_image = True
+            break
+    return " ".join(text_parts), has_image
+
+
 def before_model_callback(
     callback_context: CallbackContext, llm_request: LlmRequest
 ) -> Any:
-    """Inject live operational context header and record turn tracing metadata."""
+    """Inject live operational context header, apply dynamic model routing, and record trace metadata."""
     user_id = str(callback_context.state.get("user_id") or get_settings().default_user_id)
     header = _build_live_context_header(user_id)
+
+    user_text, has_image = _extract_latest_user_turn(llm_request)
+    routed_model, routing_tier, thinking_level = route_model_for_request(user_text, has_image=has_image)
+    llm_request.model = routed_model
 
     span = trace.get_current_span()
     if span:
         span.set_attribute("meal_agent.user_hash", hash_user_id(user_id))
+        span.set_attribute("meal_agent.routed_model", routed_model)
+        span.set_attribute("meal_agent.routing_tier", routing_tier)
 
     if llm_request.config is None:
         llm_request.config = types.GenerateContentConfig()
+
+    if thinking_level is not None and "neon" in routed_model:
+        llm_request.config.thinking_config = types.ThinkingConfig(thinking_level=thinking_level)
+    elif "neon" not in routed_model:
+        llm_request.config.thinking_config = None
 
     existing_sys = llm_request.config.system_instruction
     if isinstance(existing_sys, str):
@@ -259,8 +325,54 @@ def build_memory_service() -> BaseMemoryService:
     return InMemoryMemoryService()
 
 
+def create_weekly_planner_subagent() -> LlmAgent:
+    """Specialist sub-agent on the deep-planning model tier for 7-day multi-constraint meal plans."""
+    settings = get_settings()
+    return LlmAgent(
+        name="weekly_planner_agent",
+        model=settings.gemini_planning_model,
+        description=(
+            "Specialist sub-agent for generating and optimizing 7-day meal plans (cook vs. order mix) "
+            "and deduplicated grocery lists around calorie, budget, effort, and expiring pantry constraints."
+        ),
+        instruction=(
+            "You are the Weekly Meal Planning Specialist. Always inspect `get_fridge_inventory` and "
+            "`get_weekly_plan`, prioritize expiring fridge items in Days 1-3, respect dietary hard-rules "
+            "and weekly spend budget, and persist via `save_weekly_plan`. Keep your reply to 2-3 punchy lines."
+        ),
+        generate_content_config=types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)
+        ),
+        tools=[get_fridge_inventory, get_weekly_plan, save_weekly_plan],
+        before_model_callback=before_model_callback,
+        before_tool_callback=before_tool_callback,
+        after_tool_callback=after_tool_callback,
+    )
+
+
+def create_weekly_insights_subagent() -> LlmAgent:
+    """Fast-tier specialist sub-agent for deterministic Cooked vs. Ordered analytics and coaching."""
+    settings = get_settings()
+    return LlmAgent(
+        name="weekly_insights_agent",
+        model=settings.gemini_fast_model,
+        description=(
+            "Specialist sub-agent for computing and explaining weekly Cooked vs. Ordered spend, "
+            "active kitchen effort minutes, cost per hour saved, and calorie adherence."
+        ),
+        instruction=(
+            "You are the Weekly Insights Analyst. ALWAYS call `compute_weekly_insights` (never do math "
+            "in your head), cite exact spend/effort tradeoffs, and share 2 concise, actionable nudges."
+        ),
+        tools=[compute_weekly_insights, get_daily_summary],
+        before_model_callback=before_model_callback,
+        before_tool_callback=before_tool_callback,
+        after_tool_callback=after_tool_callback,
+    )
+
+
 def create_meal_planner_agent() -> LlmAgent:
-    """Construct the ADK Mono-Agent with progressive Multi-Skill loading and deterministic callbacks."""
+    """Construct the ADK Coordinator Agent with Multi-Skills, Specialist Sub-Agents, and Model Routing."""
     settings = get_settings()
     loaded_skills = [
         load_skill_from_dir(skill_md.parent)
@@ -270,12 +382,16 @@ def create_meal_planner_agent() -> LlmAgent:
     return LlmAgent(
         name="meal_planner_agent",
         model=settings.gemini_model,
-        description="Personal Meal Planner Mono-Agent with 5 modular skills.",
+        description="Personal Meal Planner Coordinator with 5 modular skills, specialist sub-agents, and dynamic model routing.",
         instruction=ROOT_INSTRUCTION,
         generate_content_config=types.GenerateContentConfig(
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
         ),
         tools=[skill_toolset, *ALL_MEAL_TOOLS],
+        sub_agents=[
+            create_weekly_planner_subagent(),
+            create_weekly_insights_subagent(),
+        ],
         before_model_callback=before_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,

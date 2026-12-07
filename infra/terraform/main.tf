@@ -104,6 +104,35 @@ resource "google_storage_bucket_iam_member" "media_bucket_access" {
   member = "serviceAccount:${google_service_account.meal_planner_sa.email}"
 }
 
+# 5b. Dedicated Google Cloud Secret Manager Secrets (zero plaintext secrets in env/git)
+resource "google_secret_manager_secret" "app_signing_key" {
+  secret_id = "${var.service_name}-${var.environment}-signing-key"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_secret_manager_secret_iam_member" "app_signing_key_access" {
+  secret_id = google_secret_manager_secret.app_signing_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.meal_planner_sa.email}"
+}
+
+resource "google_secret_manager_secret" "external_api_key" {
+  secret_id = "${var.service_name}-${var.environment}-external-api-key"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_secret_manager_secret_iam_member" "external_api_key_access" {
+  secret_id = google_secret_manager_secret.external_api_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.meal_planner_sa.email}"
+}
+
 # 6. Cloud Run v2 Service (FastAPI SSE + ADK Mono-Agent + Mobile-First Web UI)
 resource "google_cloud_run_v2_service" "meal_planner_api" {
   name     = var.service_name
@@ -172,6 +201,19 @@ resource "google_cloud_run_v2_service" "meal_planner_api" {
       env {
         name  = "ENABLE_CLOUD_DLP"
         value = tostring(var.enable_cloud_dlp)
+      }
+      env {
+        name  = "USE_SECRET_MANAGER"
+        value = "true"
+      }
+      env {
+        name = "APP_SIGNING_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.app_signing_key.secret_id
+            version = "latest"
+          }
+        }
       }
     }
   }

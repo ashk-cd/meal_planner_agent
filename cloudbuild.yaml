@@ -20,6 +20,16 @@ steps:
         PYTHONPATH=backend pytest -v
         PYTHONPATH=backend python evals/run_evals.py --min-pass-rate 1.0
 
+  - id: terraform-validate
+    name: hashicorp/terraform:1.9
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        cd infra/terraform
+        terraform init -backend=false
+        terraform validate
+
   - id: build
     name: gcr.io/cloud-builders/docker
     args:
