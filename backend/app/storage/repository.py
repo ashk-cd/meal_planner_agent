@@ -166,7 +166,7 @@ class MealRepository(ABC):
 class LocalJsonRepository(MealRepository):
     """Thread-safe local JSON repository for zero-setup local development and testing."""
 
-    def __init__(self, path: str | Path, seed_demo: bool = True) -> None:
+    def __init__(self, path: str | Path, seed_demo: bool = False) -> None:
         self._path = Path(path)
         self._lock = threading.RLock()
         self._path.parent.mkdir(parents=True, exist_ok=True)

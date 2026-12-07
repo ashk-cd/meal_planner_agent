@@ -2086,11 +2086,11 @@
                         <span class="starter-hint">Matches your calories &amp; spend</span>
                       </span>
                     </button>
-                    <button type="button" class="starter-tile starter-tile--amber" onclick="sendQuick('Log lunch: ordered chicken rice and iced lemon tea, SGD 8.50')">
+                    <button type="button" class="starter-tile starter-tile--amber" onclick="prefillChat('Log meal: ')">
                       <span class="starter-icon" aria-hidden="true">🍛</span>
                       <span>
                         <span class="starter-label">Log a meal</span>
-                        <span class="starter-hint">Auto-saves with 1-tap undo</span>
+                        <span class="starter-hint">Type what you ate or snap a photo</span>
                       </span>
                     </button>
                     <button type="button" class="starter-tile starter-tile--slate" onclick="sendQuick('Give me my weekly cooked vs ordered insights')">
@@ -2123,24 +2123,6 @@
                   </button>
                 </div>
               </article>
-
-              <div class="sample-card" aria-label="Example prompts">
-                <div class="sample-heading">Try asking</div>
-                <div class="sample-list">
-                  <button type="button" class="sample-btn" onclick="sendQuick('Had a grilled salmon avocado bowl for lunch, cooked, about 580 kcal')">
-                    <span>“Had a grilled salmon avocado bowl, cooked, ~580 kcal”</span>
-                    <span class="sample-arrow" aria-hidden="true">&nearr;</span>
-                  </button>
-                  <button type="button" class="sample-btn" onclick="sendQuick('I just bought 6 eggs, baby spinach, Greek yogurt, and firm tofu')">
-                    <span>“Bought 6 eggs, baby spinach, Greek yogurt, and tofu”</span>
-                    <span class="sample-arrow" aria-hidden="true">&nearr;</span>
-                  </button>
-                  <button type="button" class="sample-btn" onclick="sendQuick('Suggest a high-protein dinner to order under SGD 15 and 650 kcal')">
-                    <span>“High-protein dinner to order under SGD 15 &amp; 650 kcal”</span>
-                    <span class="sample-arrow" aria-hidden="true">&nearr;</span>
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -2148,7 +2130,7 @@
           <footer id="chatFooter" class="composer-wrap">
             <div class="quick-rail" aria-label="Quick prompts">
               <button type="button" class="quick-chip" onclick="sendQuick('What should I order for dinner tonight?')">What to order</button>
-              <button type="button" class="quick-chip" onclick="sendQuick('Log lunch: ordered chicken rice and iced lemon tea, SGD 8.50')">Log chicken rice</button>
+              <button type="button" class="quick-chip" onclick="prefillChat('Log meal: ')">Log a meal</button>
               <button type="button" class="quick-chip" onclick="sendQuick('Give me my weekly cooked vs ordered insights')">Weekly insights</button>
               <button type="button" class="quick-chip" onclick="sendQuick('Build a 7-day meal plan using my expiring fridge items')">7-day plan</button>
             </div>
@@ -2995,6 +2977,13 @@
         </div>`;
       }
       return '';
+    }
+
+    function prefillChat(prefix) {
+      const input = document.getElementById('chatInput');
+      input.value = prefix;
+      input.focus();
+      input.setSelectionRange(prefix.length, prefix.length);
     }
 
     function sendQuick(text) {
