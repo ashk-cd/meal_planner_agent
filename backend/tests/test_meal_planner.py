@@ -75,7 +75,10 @@ def test_local_repository_fridge_and_meal_undo(tmp_path: Path) -> None:
     )
     decremented = repo.decrement_fridge_items("u1", ["Spinach"])
     assert decremented == ["Spinach"]
-    assert len(repo.list_fridge_items("u1")) == 1
+    remaining = repo.list_fridge_items("u1")
+    assert len(remaining) == 1
+    assert repo.delete_fridge_item("u1", remaining[0].id) is True
+    assert repo.list_fridge_items("u1") == []
 
     summary = repo.get_daily_summary("u1", today)
     assert summary.consumed_kcal == 420

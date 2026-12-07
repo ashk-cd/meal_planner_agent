@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from google.genai import types
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel
@@ -40,6 +41,8 @@ app = FastAPI(title="Meal Planner Agent", version="0.1.0")
 FastAPIInstrumentor.instrument_app(app)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+(STATIC_DIR / "assets").mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 def _resolve_user_id(request: Request) -> str:
@@ -125,6 +128,18 @@ async def patch_fridge_item(
         raise HTTPException(status_code=404, detail="Fridge item not found")
     log_audit_event("fridge_status_updated", user_id, item_id=item_id, status=body.status)
     return {"status": "ok", "item": updated.model_dump(mode="json")}
+
+
+@app.delete("/api/actions/fridge/{item_id}")
+async def delete_fridge_item(item_id: str, request: Request) -> dict[str, Any]:
+    """Deterministic 1-tap permanent Remove button for pantry/fridge items."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    deleted = repo.delete_fridge_item(user_id, item_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Fridge item not found")
+    log_audit_event("fridge_item_removed", user_id, item_id=item_id)
+    return {"status": "deleted", "item_id": item_id}
 
 
 @app.post("/api/chat/stream")

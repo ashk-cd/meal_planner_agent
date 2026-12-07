@@ -115,6 +115,9 @@ class MealRepository(ABC):
     ) -> FridgeItem | None: ...
 
     @abstractmethod
+    def delete_fridge_item(self, user_id: str, item_id: str) -> bool: ...
+
+    @abstractmethod
     def decrement_fridge_items(self, user_id: str, names_or_ids: list[str]) -> list[str]: ...
 
     @abstractmethod
@@ -376,6 +379,16 @@ class LocalJsonRepository(MealRepository):
             self._write_raw(data)
             return FridgeItem.model_validate(u["fridge_items"][item_id])
 
+    def delete_fridge_item(self, user_id: str, item_id: str) -> bool:
+        with self._lock:
+            data = self._read_raw()
+            u = self._ensure_user(data, user_id)
+            if item_id in u["fridge_items"]:
+                del u["fridge_items"][item_id]
+                self._write_raw(data)
+                return True
+            return False
+
     def decrement_fridge_items(self, user_id: str, names_or_ids: list[str]) -> list[str]:
         if not names_or_ids:
             return []
@@ -499,6 +512,13 @@ class FirestoreRepository(MealRepository):
         data = snap.to_dict()
         data["status"] = status
         return FridgeItem.model_validate(data)
+
+    def delete_fridge_item(self, user_id: str, item_id: str) -> bool:
+        ref = self._user_doc(user_id).collection("fridge_items").document(item_id)
+        if not ref.get().exists:
+            return False
+        ref.delete()
+        return True
 
     def decrement_fridge_items(self, user_id: str, names_or_ids: list[str]) -> list[str]:
         if not names_or_ids:
