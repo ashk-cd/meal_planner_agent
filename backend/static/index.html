@@ -2569,7 +2569,7 @@
           </div>
         </div>
         <div class="budget-row">
-          <span>Weekly budget</span>
+          <span>Weekly budget <button type="button" class="btn-link" onclick="editWeeklyBudget(${ins.weekly_budget}, '${esc(ins.currency)}')" style="font-size:11px;margin-left:4px;">Edit</button></span>
           <span>${fmtMoney(ins.currency, ins.total_spend)} / ${Math.round(ins.weekly_budget)}</span>
         </div>
         <div class="meter-track" aria-hidden="true">
@@ -2977,6 +2977,19 @@
         </div>`;
       }
       return '';
+    }
+
+    async function editWeeklyBudget(currentBudget, currency) {
+      const val = window.prompt(`Set your weekly food budget (${currency}):`, String(Math.round(currentBudget)));
+      if (val === null) return;
+      const num = parseFloat(val);
+      if (!Number.isFinite(num) || num <= 0) return;
+      const res = await fetch('/api/actions/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ weekly_food_budget: num }),
+      });
+      if (res.ok) refreshDashboard();
     }
 
     function prefillChat(prefix) {

@@ -379,6 +379,53 @@ def save_weekly_plan(
     return ToolResult(status="ok", card_type="WeeklyPlanCard", data=payload).model_dump()
 
 
+def update_user_profile(
+    tool_context: ToolContext,
+    weekly_food_budget: float | None = None,
+    daily_kcal_target: int | None = None,
+    protein_target_g: int | None = None,
+    carbs_target_g: int | None = None,
+    fat_target_g: int | None = None,
+    currency: str | None = None,
+    default_effort_budget_mins_per_day: int | None = None,
+    dietary_rules: list[str] | None = None,
+    home_location: str | None = None,
+) -> dict[str, Any]:
+    """Update the user's saved profile goals (weekly food budget, daily calories/macros, currency, dietary rules, location)."""
+    repo = get_repository()
+    user_id = _uid(tool_context)
+    profile = repo.get_profile(user_id)
+
+    if weekly_food_budget is not None and weekly_food_budget > 0:
+        profile.weekly_food_budget = round(float(weekly_food_budget), 2)
+    if daily_kcal_target is not None and daily_kcal_target > 0:
+        profile.daily_kcal_target = int(daily_kcal_target)
+    if protein_target_g is not None and protein_target_g > 0:
+        profile.protein_target_g = int(protein_target_g)
+    if carbs_target_g is not None and carbs_target_g > 0:
+        profile.carbs_target_g = int(carbs_target_g)
+    if fat_target_g is not None and fat_target_g > 0:
+        profile.fat_target_g = int(fat_target_g)
+    if currency:
+        profile.currency = currency.strip().upper()
+    if default_effort_budget_mins_per_day is not None and default_effort_budget_mins_per_day >= 0:
+        profile.default_effort_budget_mins_per_day = int(default_effort_budget_mins_per_day)
+    if dietary_rules is not None:
+        profile.dietary_rules = [r.strip() for r in dietary_rules if r.strip()]
+    if home_location:
+        profile.home_location = home_location.strip()
+
+    saved = repo.save_profile(profile)
+    log_audit_event(
+        "profile_updated",
+        user_id,
+        weekly_food_budget=saved.weekly_food_budget,
+        daily_kcal_target=saved.daily_kcal_target,
+        currency=saved.currency,
+    )
+    return ToolResult(status="ok", data=saved.model_dump(mode="json")).model_dump()
+
+
 ALL_MEAL_TOOLS = [
     get_daily_summary,
     log_meal,
@@ -389,4 +436,5 @@ ALL_MEAL_TOOLS = [
     get_recent_order_history,
     get_weekly_plan,
     save_weekly_plan,
+    update_user_profile,
 ]
