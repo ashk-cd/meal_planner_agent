@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from app.agent import runner, session_service
 from app.config import get_settings
-from app.models import FridgeItem, FridgeStatus
+from app.models import FridgeItem, FridgeStatus, MealLog, MealSlot, MealSource
 from app.models.schemas import FridgeCategory
 from app.storage import get_repository
 from app.telemetry import log_audit_event, setup_telemetry
@@ -70,6 +70,24 @@ class FridgeItemCreate(BaseModel):
     shelf_life_days: int = 7
 
 
+class FridgeBulkCreate(BaseModel):
+    items: list[dict[str, Any]]
+
+
+class MealConfirmCreate(BaseModel):
+    name: str
+    source: MealSource = "ordered"
+    calories: int
+    protein_g: float = 0.0
+    carbs_g: float = 0.0
+    fat_g: float = 0.0
+    estimated_cost: float = 0.0
+    effort_mins: int = 5
+    meal_slot: MealSlot = "lunch"
+    vendor: str | None = None
+    fridge_items_used: list[str] = []
+
+
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     return {"status": "ok", "model": settings.gemini_model, "storage": settings.storage_backend}
@@ -111,6 +129,64 @@ async def get_dashboard(request: Request) -> dict[str, Any]:
         "insights": insights.model_dump(mode="json"),
         "weekly_plan": plan.model_dump(mode="json") if plan else None,
     }
+
+
+@app.post("/api/actions/meals")
+async def confirm_meal_log(
+    body: MealConfirmCreate, request: Request
+) -> dict[str, Any]:
+    """Deterministic 1-tap Confirm & Save for photo/low-confidence meal cards."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    meal = MealLog(
+        name=body.name.strip(),
+        source=body.source,
+        calories=body.calories,
+        protein_g=body.protein_g,
+        carbs_g=body.carbs_g,
+        fat_g=body.fat_g,
+        estimated_cost=body.estimated_cost,
+        effort_mins=body.effort_mins,
+        meal_slot=body.meal_slot,
+        vendor=body.vendor,
+        fridge_items_used=body.fridge_items_used,
+        write_mode="hitl_confirm",
+    )
+    saved = repo.add_meal_log(user_id, meal)
+    if body.source == "cooked" and body.fridge_items_used:
+        repo.decrement_fridge_items(user_id, body.fridge_items_used)
+    log_audit_event("meal_confirmed_direct", user_id, meal_id=saved.id, calories=saved.calories)
+    return {"status": "ok", "meal": saved.model_dump(mode="json")}
+
+
+@app.post("/api/actions/fridge/bulk")
+async def create_fridge_items_bulk(
+    body: FridgeBulkCreate, request: Request
+) -> dict[str, Any]:
+    """Deterministic 1-tap Save All for photo-extracted fridge items."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    today = date.today()
+    parsed: list[FridgeItem] = []
+    for raw in body.items:
+        exp = raw.get("expires_at")
+        expires_at = (
+            date.fromisoformat(exp)
+            if isinstance(exp, str) and exp
+            else today + timedelta(days=int(raw.get("shelf_life_days", 7)))
+        )
+        parsed.append(
+            FridgeItem(
+                name=str(raw.get("name", "Item")).strip(),
+                quantity=float(raw.get("quantity", 1.0)),
+                unit=str(raw.get("unit", "pcs")),
+                category=raw.get("category", "other"),
+                expires_at=expires_at,
+            )
+        )
+    saved = repo.upsert_fridge_items(user_id, parsed)
+    log_audit_event("fridge_bulk_confirmed", user_id, count=len(saved))
+    return {"status": "ok", "count": len(saved)}
 
 
 @app.delete("/api/actions/meals/{meal_id}")

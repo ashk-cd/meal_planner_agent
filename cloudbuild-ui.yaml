@@ -1,0 +1,41 @@
+# Fast Cloud Run CI/CD build for Munch & Match Web UI + ADK API (~90s)
+substitutions:
+  _REGION: us-central1
+  _SERVICE: meal-planner-api
+  _REPO: meal-planner
+  _TAG: latest
+
+steps:
+  - id: build-ui
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - backend/Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${_TAG}
+      - .
+
+  - id: push-ui
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${_TAG}
+
+  - id: deploy-cloud-run
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${_TAG}
+      - --region=${_REGION}
+      - --platform=managed
+      - --no-invoker-iam-check
+      - --timeout=300
+      - --set-env-vars=ENV=prod,GEMINI_MODEL=gemini-4-neon,STORAGE_BACKEND=firestore,ENABLE_OTEL_CLOUD_TRACE=true,GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=global
+
+timeout: 600s
+options:
+  logging: CLOUD_LOGGING_ONLY

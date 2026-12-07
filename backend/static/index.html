@@ -295,18 +295,46 @@
       if (name !== 'chat') refreshDashboard();
     }
 
-    function onPhotoSelected(ev) {
+    function compressImage(file, maxEdge = 1024, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxEdge || height > maxEdge) {
+              const scale = maxEdge / Math.max(width, height);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({ dataUrl, mime: 'image/jpeg', kb: Math.round((dataUrl.length * 3) / 4 / 1024) });
+          };
+          img.onerror = () => resolve({ dataUrl: reader.result, mime: file.type || 'image/jpeg', kb: Math.round(file.size / 1024) });
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function onPhotoSelected(ev) {
       const file = ev.target.files[0];
       if (!file) return;
-      pendingImageMime = file.type || 'image/jpeg';
-      const reader = new FileReader();
-      reader.onload = () => {
-        pendingImageB64 = reader.result;
-        const p = document.getElementById('photoPreview');
-        p.textContent = `📸 Attached: ${file.name} — ready for Gemini 4 Neon vision!`;
-        p.classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
+      const p = document.getElementById('photoPreview');
+      p.textContent = `⏳ Optimizing ${file.name} for fast vision...`;
+      p.classList.remove('hidden');
+      const compressed = await compressImage(file);
+      pendingImageB64 = compressed.dataUrl;
+      pendingImageMime = compressed.mime;
+      p.innerHTML = `<div class="flex items-center gap-2">
+        <img src="${compressed.dataUrl}" class="w-8 h-8 rounded-lg object-cover border border-stone-900" />
+        <span>📸 Ready (${compressed.kb} KB — optimized for fast Gemini 4 Neon vision!)</span>
+      </div>`;
     }
 
     async function refreshDashboard() {
@@ -460,22 +488,164 @@
       setTimeout(refreshDashboard, 160);
     }
 
+    const cardDraftStore = {};
+    let draftSeq = 0;
+
+    function renderMarkdown(md) {
+      if (!md) return '';
+      const esc = md
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const lines = esc.split('\n');
+      let html = '';
+      let inList = false;
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (inList) { html += '</ul>'; inList = false; }
+          continue;
+        }
+        const fmt = (s) => s
+          .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-stone-950">$1</strong>')
+          .replace(/\*(.+?)\*/g, '<em>$1</em>')
+          .replace(/`([^`]+)`/g, '<code class="bg-amber-100 px-1 py-0.5 rounded text-xs font-mono">$1</code>');
+        if (/^#{1,3}\s+/.test(line)) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<div class="font-display font-bold text-base text-stone-900 mt-2 mb-1">${fmt(line.replace(/^#{1,3}\s+/, ''))}</div>`;
+        } else if (/^[-*•]\s+/.test(line)) {
+          if (!inList) { html += '<ul class="space-y-1 my-1.5 pl-4 list-disc marker:text-orange-500">'; inList = true; }
+          html += `<li class="text-sm text-stone-800 leading-snug">${fmt(line.replace(/^[-*•]\s+/, ''))}</li>`;
+        } else {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<p class="text-sm text-stone-800 leading-relaxed mb-1.5">${fmt(line)}</p>`;
+        }
+      }
+      if (inList) html += '</ul>';
+      return html;
+    }
+
+    async function confirmMealDraft(draftKey, btn) {
+      const draft = cardDraftStore[draftKey];
+      if (!draft) return;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      const res = await fetch('/api/actions/meals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draft),
+      });
+      if (res.ok) {
+        btn.textContent = '✅ Logged!';
+        btn.className = 'eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 text-emerald-950';
+        refreshDashboard();
+      } else {
+        btn.disabled = false;
+        btn.textContent = 'Retry Save';
+      }
+    }
+
+    async function confirmFridgeDraft(draftKey, btn) {
+      const items = cardDraftStore[draftKey];
+      if (!items) return;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      const res = await fetch('/api/actions/fridge/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      if (res.ok) {
+        btn.textContent = '✅ Saved to Pantry!';
+        btn.className = 'eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 text-emerald-950';
+        refreshDashboard();
+      } else {
+        btn.disabled = false;
+        btn.textContent = 'Retry Save';
+      }
+    }
+
     function renderCard(card) {
       const d = card.data || {};
       if (card.type === 'MealLogConfirmCard') {
-        return `<div class="mt-2.5 bg-emerald-100/90 border-2 border-stone-900 rounded-2xl p-3 text-xs shadow-[2px_2px_0px_#1F1A17]">
-          <div class="flex justify-between items-center">
-            <span class="font-extrabold text-emerald-950">${d.saved ? '✅ Auto-Saved' : '👀 Confirm Meal'}: ${d.name}</span>
-            ${d.saved && d.id ? `<button onclick="undoMeal('${d.id}', this)" class="text-rose-700 font-bold underline">Undo</button>` : ''}
+        const key = `meal_${++draftSeq}`;
+        cardDraftStore[key] = d;
+        const actionBtn = d.saved && d.id
+          ? `<button onclick="undoMeal('${d.id}', this)" class="text-xs text-rose-700 font-bold underline">Undo</button>`
+          : `<button onclick="confirmMealDraft('${key}', this)" class="eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 hover:bg-emerald-400 text-stone-900">✅ Confirm &amp; Save</button>`;
+        return `<div class="mt-3 bg-gradient-to-br from-emerald-50 to-amber-50 border-2 border-stone-900 rounded-2xl p-3.5 shadow-[3px_3px_0px_#1F1A17]">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wide ${d.saved ? 'text-emerald-800' : 'text-amber-800'}">
+                ${d.saved ? '✅ Auto-Saved Meal' : '👀 Review Photo Estimate'}
+              </div>
+              <div class="font-display font-bold text-base text-stone-900 mt-0.5">${d.name || 'Meal'}</div>
+            </div>
+            ${actionBtn}
           </div>
-          <div class="mt-1 font-medium text-stone-800">${d.source === 'cooked' ? '🍳' : '🛵'} ${d.source} · ${d.calories} kcal · 💪 ${d.protein_g}g · 💸 ${d.estimated_cost} · ⏱️ ${d.effort_mins}m</div>
+          <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
+            <span class="px-2.5 py-1 rounded-full bg-white border border-stone-900">🔥 ${d.calories} kcal</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 border border-stone-900">💪 ${d.protein_g || 0}g P</span>
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 border border-stone-900">🌾 ${d.carbs_g || 0}g C</span>
+            <span class="px-2.5 py-1 rounded-full bg-rose-100 border border-stone-900">🥑 ${d.fat_g || 0}g F</span>
+            <span class="px-2.5 py-1 rounded-full bg-indigo-100 border border-stone-900">${d.source === 'cooked' ? '🍳 Cooked' : '🛵 Ordered'} · 💸 ${d.estimated_cost || 0} · ⏱️ ${d.effort_mins || 5}m</span>
+          </div>
+        </div>`;
+      }
+      if (card.type === 'FridgeInventoryCard') {
+        const items = d.items || [];
+        const key = `fridge_${++draftSeq}`;
+        cardDraftStore[key] = items;
+        const headerBtn = d.saved === false
+          ? `<button onclick="confirmFridgeDraft('${key}', this)" class="eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 hover:bg-emerald-400 text-stone-900">✅ Save All (${items.length})</button>`
+          : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 border border-stone-900">🧊 ${items.length} items</span>`;
+        return `<div class="mt-3 bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-stone-900 rounded-2xl p-3.5 shadow-[3px_3px_0px_#1F1A17]">
+          <div class="flex justify-between items-center gap-2 mb-2">
+            <div class="font-display font-bold text-sm text-stone-900">${d.saved === false ? '📸 Spotted in Your Pantry' : '🧊 Updated Pantry'}</div>
+            ${headerBtn}
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${items.map(i => `<span class="text-xs font-semibold bg-white border border-stone-900 rounded-xl px-2.5 py-1">
+              ${CATEGORY_EMOJI[i.category] || '🧺'} ${i.name} <span class="text-stone-500">(${i.quantity} ${i.unit})</span>
+            </span>`).join('')}
+          </div>
+        </div>`;
+      }
+      if (card.type === 'DailyBudgetBar') {
+        const pct = Math.min(100, Math.round(((d.consumed_kcal || 0) / Math.max(1, d.target_kcal || 1900)) * 100));
+        return `<div class="mt-3 bg-amber-50 border-2 border-stone-900 rounded-2xl p-3 shadow-[3px_3px_0px_#1F1A17] text-xs">
+          <div class="flex justify-between font-bold text-stone-900">
+            <span>🔥 Today: ${d.consumed_kcal} / ${d.target_kcal} kcal</span>
+            <span>Left: ${d.remaining_kcal} kcal</span>
+          </div>
+          <div class="mt-1.5 h-2.5 w-full bg-white border border-stone-900 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-emerald-400 to-orange-400" style="width:${pct}%"></div>
+          </div>
         </div>`;
       }
       if (card.type === 'WeeklyInsightsCard') {
-        return `<div class="mt-2.5 bg-amber-100/90 border-2 border-stone-900 rounded-2xl p-3 text-xs space-y-1 shadow-[2px_2px_0px_#1F1A17]">
-          <div class="font-extrabold text-stone-900">📊 Weekly Insights (${d.start_date} → ${d.end_date})</div>
-          <div>🍳 Cooked: <strong>${d.cooked.meal_count}</strong> meals (${d.currency} ${d.cooked.total_cost}, ${d.cooked.total_effort_mins}m)</div>
-          <div>🛵 Ordered: <strong>${d.ordered.meal_count}</strong> meals (${d.currency} ${d.ordered.total_cost}, ${d.ordered.total_effort_mins}m)</div>
+        return `<div class="mt-3 bg-gradient-to-br from-amber-50 to-rose-50 border-2 border-stone-900 rounded-2xl p-3.5 text-xs space-y-2 shadow-[3px_3px_0px_#1F1A17]">
+          <div class="font-display font-bold text-sm text-stone-900">📊 Weekly Insights (${d.start_date} → ${d.end_date})</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-emerald-100/80 border border-stone-900 rounded-xl p-2">
+              <div class="font-extrabold text-emerald-950">🍳 Cooked (${d.cooked.meal_count})</div>
+              <div class="font-bold">${d.currency} ${d.cooked.total_cost} · ${d.cooked.total_effort_mins}m</div>
+            </div>
+            <div class="bg-rose-100/80 border border-stone-900 rounded-xl p-2">
+              <div class="font-extrabold text-rose-950">🛵 Ordered (${d.ordered.meal_count})</div>
+              <div class="font-bold">${d.currency} ${d.ordered.total_cost} · ${d.ordered.total_effort_mins}m</div>
+            </div>
+          </div>
+        </div>`;
+      }
+      if (card.type === 'WeeklyPlanCard') {
+        const slots = d.slots || [];
+        return `<div class="mt-3 bg-indigo-50/90 border-2 border-stone-900 rounded-2xl p-3.5 text-xs space-y-1.5 shadow-[3px_3px_0px_#1F1A17]">
+          <div class="flex justify-between font-bold text-stone-900">
+            <span class="font-display text-sm">🗓️ Weekly Plan (${slots.length} meals)</span>
+            <span>🍳 ${d.cooked_count} · 🛵 ${d.ordered_count}</span>
+          </div>
+          <div class="text-stone-700">Est. spend: <strong>${d.total_estimated_cost}</strong> · Effort: <strong>${d.total_effort_mins}m</strong> ${d.saved ? '· ✅ Saved' : '· Draft'}</div>
         </div>`;
       }
       return '';
@@ -494,13 +664,16 @@
       input.value = '';
 
       const messagesEl = document.getElementById('messages');
+      const thumbHtml = pendingImageB64
+        ? `<img src="${pendingImageB64}" class="w-40 max-h-40 object-cover rounded-xl border-2 border-white mb-1.5" />`
+        : '';
       messagesEl.insertAdjacentHTML('beforeend',
-        `<div class="ml-auto max-w-[85%] bg-orange-500 text-white font-medium border-2 border-stone-900 shadow-[3px_3px_0px_#1F1A17] rounded-2xl px-4 py-2.5 text-sm">${(msg || '📸 [Photo uploaded]').replace(/</g, '&lt;')}</div>`
+        `<div class="ml-auto max-w-[85%] bg-orange-500 text-white font-medium border-2 border-stone-900 shadow-[3px_3px_0px_#1F1A17] rounded-2xl px-4 py-2.5 text-sm">${thumbHtml}<div>${(msg || '📸 Analyzing photo...').replace(/</g, '&lt;')}</div></div>`
       );
 
       const gif = THINKING_GIFS[Math.floor(Math.random() * THINKING_GIFS.length)];
       const botDiv = document.createElement('div');
-      botDiv.className = 'eclectic-card rounded-3xl p-4 text-sm text-stone-800 whitespace-pre-wrap';
+      botDiv.className = 'eclectic-card rounded-3xl p-4 text-sm text-stone-800';
       botDiv.innerHTML = `<div class="flex items-center gap-3">
         <img src="${gif}" alt="Cooking..." class="w-12 h-10 object-cover rounded-xl border-2 border-stone-900" onerror="this.style.display='none'" />
         <span class="font-semibold text-stone-700 animate-pulse">🍳 Chef Dumpling is whipping up an answer...</span>
@@ -545,7 +718,7 @@
             </div>`;
           }
           if (ev === 'final') {
-            botDiv.innerHTML = `<div class="leading-relaxed">${(d.text || '').replace(/</g, '&lt;')}</div>` + (d.cards || []).map(renderCard).join('');
+            botDiv.innerHTML = `<div class="space-y-1">${renderMarkdown(d.text || '')}</div>` + (d.cards || []).map(renderCard).join('');
             refreshDashboard();
           }
           if (ev === 'error') botDiv.textContent = `Oops! ${d.message}`;
