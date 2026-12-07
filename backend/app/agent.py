@@ -27,13 +27,6 @@ from app.config import get_settings
 from app.storage import get_repository
 from app.telemetry import hash_user_id, log_audit_event, log_tool_intent, log_tool_outcome
 from app.tools import ALL_MEAL_TOOLS
-from app.tools.meal_tools import (
-    compute_weekly_insights,
-    get_daily_summary,
-    get_fridge_inventory,
-    get_weekly_plan,
-    save_weekly_plan,
-)
 
 logger = logging.getLogger("meal_agent.orchestration")
 tracer = trace.get_tracer("meal-planner-agent")
@@ -325,54 +318,8 @@ def build_memory_service() -> BaseMemoryService:
     return InMemoryMemoryService()
 
 
-def create_weekly_planner_subagent() -> LlmAgent:
-    """Specialist sub-agent on the deep-planning model tier for 7-day multi-constraint meal plans."""
-    settings = get_settings()
-    return LlmAgent(
-        name="weekly_planner_agent",
-        model=settings.gemini_planning_model,
-        description=(
-            "Specialist sub-agent for generating and optimizing 7-day meal plans (cook vs. order mix) "
-            "and deduplicated grocery lists around calorie, budget, effort, and expiring pantry constraints."
-        ),
-        instruction=(
-            "You are the Weekly Meal Planning Specialist. Always inspect `get_fridge_inventory` and "
-            "`get_weekly_plan`, prioritize expiring fridge items in Days 1-3, respect dietary hard-rules "
-            "and weekly spend budget, and persist via `save_weekly_plan`. Keep your reply to 2-3 punchy lines."
-        ),
-        generate_content_config=types.GenerateContentConfig(
-            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)
-        ),
-        tools=[get_fridge_inventory, get_weekly_plan, save_weekly_plan],
-        before_model_callback=before_model_callback,
-        before_tool_callback=before_tool_callback,
-        after_tool_callback=after_tool_callback,
-    )
-
-
-def create_weekly_insights_subagent() -> LlmAgent:
-    """Fast-tier specialist sub-agent for deterministic Cooked vs. Ordered analytics and coaching."""
-    settings = get_settings()
-    return LlmAgent(
-        name="weekly_insights_agent",
-        model=settings.gemini_fast_model,
-        description=(
-            "Specialist sub-agent for computing and explaining weekly Cooked vs. Ordered spend, "
-            "active kitchen effort minutes, cost per hour saved, and calorie adherence."
-        ),
-        instruction=(
-            "You are the Weekly Insights Analyst. ALWAYS call `compute_weekly_insights` (never do math "
-            "in your head), cite exact spend/effort tradeoffs, and share 2 concise, actionable nudges."
-        ),
-        tools=[compute_weekly_insights, get_daily_summary],
-        before_model_callback=before_model_callback,
-        before_tool_callback=before_tool_callback,
-        after_tool_callback=after_tool_callback,
-    )
-
-
 def create_meal_planner_agent() -> LlmAgent:
-    """Construct the ADK Coordinator Agent with Multi-Skills, Specialist Sub-Agents, and Model Routing."""
+    """Construct the ADK Mono-Agent with 5 Multi-Skills, Dynamic Model Routing, and deterministic callbacks."""
     settings = get_settings()
     loaded_skills = [
         load_skill_from_dir(skill_md.parent)
@@ -382,16 +329,12 @@ def create_meal_planner_agent() -> LlmAgent:
     return LlmAgent(
         name="meal_planner_agent",
         model=settings.gemini_model,
-        description="Personal Meal Planner Coordinator with 5 modular skills, specialist sub-agents, and dynamic model routing.",
+        description="Personal Meal Planner Mono-Agent with 5 modular skills and dynamic multi-tier model routing.",
         instruction=ROOT_INSTRUCTION,
         generate_content_config=types.GenerateContentConfig(
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
         ),
         tools=[skill_toolset, *ALL_MEAL_TOOLS],
-        sub_agents=[
-            create_weekly_planner_subagent(),
-            create_weekly_insights_subagent(),
-        ],
         before_model_callback=before_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,

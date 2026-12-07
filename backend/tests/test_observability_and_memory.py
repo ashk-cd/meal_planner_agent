@@ -138,10 +138,9 @@ def test_golden_eval_harness_passes_all_cases() -> None:
     assert report["pass_rate"] == 1.0
 
 
-def test_multi_agent_topology_and_dynamic_model_routing() -> None:
+def test_mono_agent_topology_and_dynamic_model_routing() -> None:
     agent = create_meal_planner_agent()
-    sub_names = {sa.name for sa in agent.sub_agents}
-    assert sub_names == {"weekly_planner_agent", "weekly_insights_agent"}
+    assert agent.sub_agents == []
 
     fast_model, fast_tier, _ = route_model_for_request("what's in my fridge")
     assert fast_tier == "fast_lookup"
