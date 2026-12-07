@@ -19,14 +19,17 @@ from google.adk.tools.tool_context import ToolContext
 from app.config import get_settings
 from app.models import (
     FridgeItem,
+    FridgeItemInput,
     FridgeStatus,
     GroceryItem,
+    GroceryItemInput,
     MealLog,
     MealSlot,
     MealSource,
     ToolResult,
     WeeklyPlan,
     WeeklyPlanSlot,
+    WeeklyPlanSlotInput,
 )
 from app.storage import get_repository
 from app.telemetry import log_audit_event
@@ -198,29 +201,29 @@ def get_fridge_inventory(
 
 def upsert_fridge_items(
     tool_context: ToolContext,
-    items: list[dict[str, Any]],
+    items: list[FridgeItemInput],
     confidence: float = 0.9,
     confirmed: bool = False,
 ) -> dict[str, Any]:
-    """Add or update fridge/pantry items. Each item dict supports: name, quantity, unit, category, shelf_life_days."""
+    """Add or update fridge/pantry items using strict `FridgeItemInput` Pydantic models."""
     settings = get_settings()
     user_id = _uid(tool_context)
     today = date.today()
 
     parsed_items: list[FridgeItem] = []
     for raw in items:
-        shelf_days = int(raw.get("shelf_life_days", 7))
+        item_in = raw if isinstance(raw, FridgeItemInput) else FridgeItemInput.model_validate(raw)
         expires_at = (
-            date.fromisoformat(raw["expires_at"])
-            if raw.get("expires_at")
-            else today + timedelta(days=shelf_days)
+            date.fromisoformat(item_in.expires_at)
+            if item_in.expires_at
+            else today + timedelta(days=item_in.shelf_life_days)
         )
         parsed_items.append(
             FridgeItem(
-                name=str(raw["name"]).strip(),
-                quantity=float(raw.get("quantity", 1.0)),
-                unit=str(raw.get("unit", "pcs")),
-                category=raw.get("category", "other"),
+                name=item_in.name.strip(),
+                quantity=item_in.quantity,
+                unit=item_in.unit,
+                category=item_in.category,
                 expires_at=expires_at,
             )
         )
@@ -364,36 +367,35 @@ def _normalize_plan_slot(raw: dict[str, Any]) -> dict[str, Any]:
 
 def save_weekly_plan(
     tool_context: ToolContext,
-    slots: list[dict[str, Any]],
-    grocery_list: list[dict[str, Any]] | None = None,
+    slots: list[WeeklyPlanSlotInput],
+    grocery_list: list[GroceryItemInput] | None = None,
     week_start: str = "",
     confirmed: bool = False,
 ) -> dict[str, Any]:
-    """Save a 7-day meal plan (cook vs. order slots) + deduplicated grocery list.
+    """Save a 7-day meal plan (cook vs. order slots) + deduplicated grocery list using strict Pydantic schemas.
 
-    Each slot dict should contain: day, meal_slot (breakfast|lunch|dinner|snack),
-    source (cooked|ordered), title, estimated_kcal, estimated_cost, effort_mins.
-    Requires confirmed=True before overwriting the week's plan.
+    Auto-saves immediately when no plan exists yet for the week; requires confirmed=True to overwrite an existing plan.
     """
     key = _canonical_week_start(week_start)
 
     try:
-        parsed_slots = [WeeklyPlanSlot.model_validate(_normalize_plan_slot(s)) for s in slots]
+        parsed_slots: list[WeeklyPlanSlot] = []
+        for s in slots:
+            if isinstance(s, WeeklyPlanSlotInput):
+                slot_in = s
+            else:
+                slot_in = WeeklyPlanSlotInput.model_validate(_normalize_plan_slot(s))
+            parsed_slots.append(WeeklyPlanSlot.model_validate(slot_in.model_dump()))
+
         parsed_groceries: list[GroceryItem] = []
         for g in grocery_list or []:
-            if isinstance(g, str):
+            if isinstance(g, GroceryItemInput):
+                parsed_groceries.append(GroceryItem.model_validate(g.model_dump()))
+            elif isinstance(g, str):
                 parsed_groceries.append(GroceryItem(name=g.strip()))
             elif isinstance(g, dict):
-                parsed_groceries.append(
-                    GroceryItem.model_validate(
-                        {
-                            "name": str(g.get("name") or g.get("item") or "Grocery item").strip(),
-                            "quantity": str(g.get("quantity") or g.get("qty") or "1"),
-                            "checked": bool(g.get("checked", False)),
-                            "already_in_fridge": bool(g.get("already_in_fridge", False)),
-                        }
-                    )
-                )
+                g_in = GroceryItemInput.model_validate(g)
+                parsed_groceries.append(GroceryItem.model_validate(g_in.model_dump()))
     except Exception as exc:  # noqa: BLE001
         return ToolResult(
             status="error",

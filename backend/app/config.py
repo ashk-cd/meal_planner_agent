@@ -28,8 +28,9 @@ class Settings(BaseSettings):
     # Vertex AI Memory Bank (Agent Engine ID when running in Vertex AI)
     memory_bank_agent_engine_id: str | None = None
 
-    # Observability
+    # Observability & Safety
     enable_otel_cloud_trace: bool = False
+    enable_cloud_dlp: bool = False
     auto_save_confidence_threshold: float = 0.80
     max_tool_calls_per_turn: int = 6
 

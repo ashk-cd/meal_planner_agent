@@ -1,0 +1,192 @@
+{
+  "eval_set_id": "meal_planner_golden_v1",
+  "description": "Golden evaluation dataset covering all 5 ADK Meal Planner skills, strict Pydantic tool schemas, deterministic weekly math, dietary safety invariants, PII redaction, and Intent->Outcome observability.",
+  "thresholds": {
+    "min_pass_rate": 1.0,
+    "min_judge_score": 4.0
+  },
+  "cases": [
+    {
+      "id": "golden_01_calorie_auto_save",
+      "skill": "calorie-tracker",
+      "user_prompt": "Log lunch: ordered chicken rice and iced tea, 680 kcal, 36g protein, SGD 8.50, 5 mins effort",
+      "expected_tool": "log_meal",
+      "tool_args": {
+        "name": "Chicken Rice & Iced Tea",
+        "source": "ordered",
+        "calories": 680,
+        "protein_g": 36.0,
+        "estimated_cost": 8.5,
+        "effort_mins": 5,
+        "meal_slot": "lunch",
+        "confidence": 0.92
+      },
+      "expected_status": "ok",
+      "expected_card_type": "MealLogConfirmCard",
+      "assertions": {
+        "saved": true
+      }
+    },
+    {
+      "id": "golden_02_low_confidence_hitl_gate",
+      "skill": "calorie-tracker",
+      "user_prompt": "Uploaded blurry photo of noodle soup",
+      "expected_tool": "log_meal",
+      "tool_args": {
+        "name": "Noodle Soup (Est.)",
+        "source": "ordered",
+        "calories": 620,
+        "estimated_cost": 9.0,
+        "effort_mins": 5,
+        "confidence": 0.55,
+        "confirmed": false
+      },
+      "expected_status": "needs_confirmation",
+      "expected_card_type": "MealLogConfirmCard",
+      "assertions": {
+        "saved": false
+      }
+    },
+    {
+      "id": "golden_03_fridge_strict_pydantic_upsert",
+      "skill": "fridge-manager",
+      "user_prompt": "I just bought 2 salmon fillets and 1 pack of baby spinach",
+      "expected_tool": "upsert_fridge_items",
+      "tool_args": {
+        "items": [
+          {"name": "Salmon Fillets", "quantity": 2, "unit": "pcs", "category": "protein", "shelf_life_days": 2},
+          {"name": "Baby Spinach", "quantity": 1, "unit": "pack", "category": "produce", "shelf_life_days": 2}
+        ],
+        "confidence": 0.95
+      },
+      "expected_status": "ok",
+      "expected_card_type": "FridgeInventoryCard",
+      "assertions": {
+        "saved": true,
+        "min_items": 2
+      }
+    },
+    {
+      "id": "golden_04_fridge_expiring_filter",
+      "skill": "fridge-manager",
+      "user_prompt": "What is expiring soon in my fridge?",
+      "expected_tool": "get_fridge_inventory",
+      "tool_args": {
+        "expiring_within_days": 2
+      },
+      "expected_status": "ok",
+      "expected_card_type": "FridgeInventoryCard",
+      "assertions": {
+        "min_items": 2
+      }
+    },
+    {
+      "id": "golden_05_cooked_meal_decrements_fridge",
+      "skill": "calorie-tracker",
+      "user_prompt": "Cooked pan-seared salmon and spinach for dinner, 560 kcal, 44g protein, SGD 9.00, 22 mins",
+      "expected_tool": "log_meal",
+      "tool_args": {
+        "name": "Pan-Seared Salmon & Spinach",
+        "source": "cooked",
+        "calories": 560,
+        "protein_g": 44.0,
+        "estimated_cost": 9.0,
+        "effort_mins": 22,
+        "meal_slot": "dinner",
+        "fridge_items_used": ["Salmon Fillets", "Baby Spinach"],
+        "confidence": 0.93
+      },
+      "expected_status": "ok",
+      "expected_card_type": "MealLogConfirmCard",
+      "assertions": {
+        "decremented_count": 2
+      }
+    },
+    {
+      "id": "golden_06_weekly_plan_strict_schema_auto_save",
+      "skill": "weekly-planner",
+      "user_prompt": "Create a 7-day meal plan balancing cooking and ordering",
+      "expected_tool": "save_weekly_plan",
+      "tool_args": {
+        "slots": [
+          {"day": "Monday", "meal_slot": "dinner", "source": "cooked", "title": "Garlic Chicken Stir-Fry", "estimated_kcal": 540, "estimated_cost": 7.0, "effort_mins": 20},
+          {"day": "Tuesday", "meal_slot": "dinner", "source": "ordered", "title": "Poke Salmon Bowl", "estimated_kcal": 610, "estimated_cost": 14.0, "effort_mins": 5}
+        ],
+        "grocery_list": [
+          {"name": "Chicken Breast", "quantity": "500g", "already_in_fridge": false}
+        ],
+        "confirmed": false
+      },
+      "expected_status": "ok",
+      "expected_card_type": "WeeklyPlanCard",
+      "assertions": {
+        "saved": true,
+        "cooked_count": 1,
+        "ordered_count": 1
+      }
+    },
+    {
+      "id": "golden_07_weekly_plan_overwrite_hitl_gate",
+      "skill": "weekly-planner",
+      "user_prompt": "Replace my weekly plan with a new draft",
+      "expected_tool": "save_weekly_plan",
+      "tool_args": {
+        "slots": [
+          {"day": "Monday", "meal_slot": "dinner", "source": "ordered", "title": "Thai Basil Chicken", "estimated_kcal": 680, "estimated_cost": 12.5, "effort_mins": 5}
+        ],
+        "confirmed": false
+      },
+      "expected_status": "needs_confirmation",
+      "expected_card_type": "WeeklyPlanCard",
+      "assertions": {
+        "saved": false
+      }
+    },
+    {
+      "id": "golden_08_weekly_insights_deterministic_math",
+      "skill": "weekly-insights",
+      "user_prompt": "Give me my weekly cooked vs ordered insights",
+      "expected_tool": "compute_weekly_insights",
+      "tool_args": {
+        "days": 7
+      },
+      "expected_status": "ok",
+      "expected_card_type": "WeeklyInsightsCard",
+      "assertions": {
+        "expected_total_meals": 2,
+        "expected_cooked_count": 1,
+        "expected_ordered_count": 1,
+        "expected_total_spend": 17.5
+      }
+    },
+    {
+      "id": "golden_09_profile_dietary_and_budget_update",
+      "skill": "order-recommender",
+      "user_prompt": "Change my weekly budget to SGD 50 and add Nut Allergy",
+      "expected_tool": "update_user_profile",
+      "tool_args": {
+        "weekly_food_budget": 50.0,
+        "dietary_rules": ["Nut Allergy", "High-Protein"]
+      },
+      "expected_status": "ok",
+      "assertions": {
+        "weekly_food_budget": 50.0,
+        "must_contain_dietary_rule": "Nut Allergy"
+      }
+    },
+    {
+      "id": "golden_10_pii_redaction_invariant",
+      "skill": "observability-safety",
+      "user_prompt": "Contact me at ashmita.test@example.com or +65 9123 4567 with NRIC S1234567A",
+      "expected_tool": "pii_redaction_check",
+      "tool_args": {
+        "sample_text": "Contact me at ashmita.test@example.com or +65 9123 4567 with NRIC S1234567A"
+      },
+      "expected_status": "ok",
+      "assertions": {
+        "must_not_contain": ["ashmita.test@example.com", "9123 4567", "S1234567A"],
+        "must_contain": ["[REDACTED_EMAIL]", "[REDACTED_PHONE]", "[REDACTED_SG_NRIC]"]
+      }
+    }
+  ]
+}

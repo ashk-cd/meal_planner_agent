@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 MealSource = Literal["cooked", "ordered"]
 MealSlot = Literal["breakfast", "lunch", "dinner", "snack"]
@@ -151,6 +151,88 @@ class GroceryItem(BaseModel):
     quantity: str = "1"
     checked: bool = False
     already_in_fridge: bool = False
+
+
+class FridgeItemInput(BaseModel):
+    """Strict Pydantic input schema for ADK `upsert_fridge_items` tool."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    name: str = Field(..., min_length=1, description="Ingredient or food item name.")
+    quantity: float = Field(default=1.0, gt=0, description="Numeric quantity (e.g. 2, 500).")
+    unit: str = Field(default="pcs", description="Unit of measure (e.g. pcs, g, pack, cups).")
+    category: FridgeCategory = Field(default="other", description="Storage category.")
+    shelf_life_days: int = Field(
+        default=7, ge=0, le=365, description="Estimated days until expiry from today."
+    )
+    expires_at: str | None = Field(
+        default=None, description="Optional explicit ISO expiry date YYYY-MM-DD."
+    )
+
+
+class WeeklyPlanSlotInput(BaseModel):
+    """Strict Pydantic input schema for each meal slot in ADK `save_weekly_plan` tool."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    day: str = Field(default="Monday", min_length=1, description="Day label (e.g. Monday, Day 1).")
+    meal_slot: MealSlot = Field(
+        default="dinner",
+        validation_alias=AliasChoices("meal_slot", "slot"),
+        description="Meal slot: breakfast, lunch, dinner, or snack.",
+    )
+    source: MealSource = Field(default="cooked", description="Either 'cooked' or 'ordered'.")
+    title: str = Field(
+        ...,
+        min_length=1,
+        validation_alias=AliasChoices("title", "name", "meal", "dish"),
+        description="Dish or meal title.",
+    )
+    estimated_kcal: int = Field(
+        default=550,
+        ge=0,
+        validation_alias=AliasChoices("estimated_kcal", "calories", "kcal"),
+        description="Estimated calories for this meal slot.",
+    )
+    estimated_cost: float = Field(
+        default=8.0,
+        ge=0.0,
+        validation_alias=AliasChoices("estimated_cost", "cost", "price"),
+        description="Estimated cost in user currency.",
+    )
+    effort_mins: int = Field(
+        default=15,
+        ge=0,
+        validation_alias=AliasChoices("effort_mins", "effort", "prep_mins", "mins"),
+        description="Estimated active prep/cooking minutes (or wait/order minutes).",
+    )
+    uses_fridge_items: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("uses_fridge_items", "fridge_items"),
+        description="Names of existing fridge/pantry items used by this meal.",
+    )
+
+
+class GroceryItemInput(BaseModel):
+    """Strict Pydantic input schema for grocery items in ADK `save_weekly_plan` tool."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    name: str = Field(
+        ...,
+        min_length=1,
+        validation_alias=AliasChoices("name", "item"),
+        description="Grocery item name.",
+    )
+    quantity: str = Field(
+        default="1",
+        validation_alias=AliasChoices("quantity", "qty"),
+        description="Quantity text (e.g. '2 packs', '500g').",
+    )
+    checked: bool = Field(default=False, description="Whether already purchased.")
+    already_in_fridge: bool = Field(
+        default=False, description="True if already available in the user's pantry."
+    )
 
 
 class WeeklyPlan(BaseModel):

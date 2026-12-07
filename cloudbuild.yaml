@@ -9,15 +9,16 @@ substitutions:
   _REPO: meal-planner
 
 steps:
-  - id: test
+  - id: test-and-eval
     name: python:3.13-slim
     entrypoint: bash
     args:
       - -c
       - |
         pip install --no-cache-dir -e ".[dev]"
-        ruff check backend/
+        ruff check backend/ evals/
         PYTHONPATH=backend pytest -v
+        PYTHONPATH=backend python evals/run_evals.py --min-pass-rate 1.0
 
   - id: build
     name: gcr.io/cloud-builders/docker

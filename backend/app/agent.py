@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from datetime import date
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from google.adk.agents import LlmAgent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.memory import BaseMemoryService, InMemoryMemoryService, VertexAiMemoryBankService
 from google.adk.models import LlmRequest
 from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
+from google.adk.sessions import InMemorySessionService, Session
 from google.adk.skills import load_skill_from_dir
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.skill_toolset import SkillToolset
@@ -22,11 +25,12 @@ from opentelemetry import trace
 
 from app.config import get_settings
 from app.storage import get_repository
-from app.telemetry import hash_user_id
+from app.telemetry import hash_user_id, log_audit_event, log_tool_intent, log_tool_outcome
 from app.tools import ALL_MEAL_TOOLS
 
 logger = logging.getLogger("meal_agent.orchestration")
 tracer = trace.get_tracer("meal-planner-agent")
+_background_tasks: set[asyncio.Task[Any]] = set()
 
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
@@ -108,10 +112,24 @@ def before_model_callback(
 def before_tool_callback(
     tool: BaseTool, args: dict[str, Any], tool_context: ToolContext
 ) -> dict[str, Any] | None:
-    """Enforce loop guard (max tool calls per turn) and record span telemetry."""
+    """Enforce loop guard and emit explicit pre-execution INTENT telemetry with PII redaction."""
     settings = get_settings()
+    user_id = str(tool_context.state.get("user_id") or settings.default_user_id)
     count = int(tool_context.state.get("turn_tool_calls", 0)) + 1
     tool_context.state["turn_tool_calls"] = count
+
+    action_id = f"act_{uuid4().hex[:10]}"
+    pending = dict(tool_context.state.get("pending_tool_intents") or {})
+    pending[tool.name] = {"action_id": action_id, "started_at": time.perf_counter()}
+    tool_context.state["pending_tool_intents"] = pending
+
+    log_tool_intent(
+        action_id=action_id,
+        tool_name=tool.name,
+        user_id=user_id,
+        intended_args=args if isinstance(args, dict) else {},
+        turn_tool_call_index=count,
+    )
 
     span = trace.get_current_span()
     if span:
@@ -120,6 +138,14 @@ def before_tool_callback(
 
     if count > settings.max_tool_calls_per_turn:
         logger.warning("Tool call cap exceeded (%s) on tool %s", count, tool.name)
+        log_tool_outcome(
+            action_id=action_id,
+            tool_name=tool.name,
+            user_id=user_id,
+            status="blocked_loop_guard",
+            latency_ms=0.0,
+            error_hint="Max tool calls per turn exceeded",
+        )
         return {
             "status": "error",
             "error_hint": (
@@ -136,7 +162,30 @@ def after_tool_callback(
     tool_context: ToolContext,
     tool_response: dict[str, Any],
 ) -> dict[str, Any] | None:
-    """Track loaded skills in OpenTelemetry spans."""
+    """Emit correlated post-execution OUTCOME telemetry and track loaded skills."""
+    user_id = str(tool_context.state.get("user_id") or get_settings().default_user_id)
+    pending = dict(tool_context.state.get("pending_tool_intents") or {})
+    meta = pending.pop(tool.name, None) or {}
+    tool_context.state["pending_tool_intents"] = pending
+
+    action_id = str(meta.get("action_id") or f"act_{uuid4().hex[:10]}")
+    started_at = float(meta.get("started_at") or time.perf_counter())
+    latency_ms = max(0.0, (time.perf_counter() - started_at) * 1000.0)
+
+    status = str(tool_response.get("status", "ok")) if isinstance(tool_response, dict) else "ok"
+    card_type = tool_response.get("card_type") if isinstance(tool_response, dict) else None
+    error_hint = tool_response.get("error_hint") if isinstance(tool_response, dict) else None
+
+    log_tool_outcome(
+        action_id=action_id,
+        tool_name=tool.name,
+        user_id=user_id,
+        status=status,
+        latency_ms=latency_ms,
+        card_type=card_type,
+        error_hint=error_hint,
+    )
+
     if "skill" in tool.name.lower() and isinstance(args, dict):
         skill_name = args.get("skill_name") or args.get("name")
         if skill_name:
@@ -147,6 +196,54 @@ def after_tool_callback(
             span = trace.get_current_span()
             if span:
                 span.set_attribute("meal_agent.skills_loaded", ",".join(loaded))
+    return None
+
+
+async def _consolidate_session_memory_async(
+    session: Session, mem_service: BaseMemoryService, user_id: str
+) -> None:
+    """Background coroutine that consolidates durable user preferences into Memory Bank off the critical path."""
+    started = time.perf_counter()
+    try:
+        with tracer.start_as_current_span("meal_agent.memory.consolidate_async") as span:
+            span.set_attribute("meal_agent.user_hash", hash_user_id(user_id))
+            await mem_service.add_session_to_memory(session)
+            elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+            span.set_attribute("meal_agent.memory.latency_ms", elapsed_ms)
+            log_audit_event(
+                "memory_consolidated_async",
+                user_id,
+                session_id=session.id,
+                latency_ms=elapsed_ms,
+                status="ok",
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Async memory consolidation failed (non-blocking): %s", exc)
+
+
+def schedule_memory_consolidation(
+    session: Session, mem_service: BaseMemoryService | None = None
+) -> asyncio.Task[Any] | None:
+    """Fire-and-forget async background task for expensive memory generation & consolidation."""
+    target_service = mem_service or memory_service
+    user_id = str(session.state.get("user_id") or session.user_id)
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    task = loop.create_task(_consolidate_session_memory_async(session, target_service, user_id))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return task
+
+
+def after_agent_callback(callback_context: CallbackContext) -> Any:
+    """Schedule non-blocking async memory consolidation after the agent completes a turn."""
+    inv_ctx = getattr(callback_context, "_invocation_context", None)
+    session = getattr(inv_ctx, "session", None) if inv_ctx is not None else None
+    mem_svc = getattr(inv_ctx, "memory_service", None) if inv_ctx is not None else None
+    if session is not None:
+        schedule_memory_consolidation(session, mem_svc or memory_service)
     return None
 
 
@@ -182,6 +279,7 @@ def create_meal_planner_agent() -> LlmAgent:
         before_model_callback=before_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
+        after_agent_callback=after_agent_callback,
     )
 
 

@@ -1,8 +1,10 @@
 from .schemas import (
     DailyBudgetSummary,
     FridgeItem,
+    FridgeItemInput,
     FridgeStatus,
     GroceryItem,
+    GroceryItemInput,
     MealLog,
     MealSlot,
     MealSource,
@@ -12,14 +14,17 @@ from .schemas import (
     WeeklyInsights,
     WeeklyPlan,
     WeeklyPlanSlot,
+    WeeklyPlanSlotInput,
     WeeklySourceStats,
 )
 
 __all__ = [
     "DailyBudgetSummary",
     "FridgeItem",
+    "FridgeItemInput",
     "FridgeStatus",
     "GroceryItem",
+    "GroceryItemInput",
     "MealLog",
     "MealSlot",
     "MealSource",
@@ -29,5 +34,6 @@ __all__ = [
     "WeeklyInsights",
     "WeeklyPlan",
     "WeeklyPlanSlot",
+    "WeeklyPlanSlotInput",
     "WeeklySourceStats",
 ]
