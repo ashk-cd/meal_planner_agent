@@ -20,7 +20,8 @@ from pydantic import BaseModel
 
 from app.agent import runner, session_service
 from app.config import get_settings
-from app.models import FridgeStatus
+from app.models import FridgeItem, FridgeStatus
+from app.models.schemas import FridgeCategory
 from app.storage import get_repository
 from app.telemetry import log_audit_event, setup_telemetry
 
@@ -59,6 +60,14 @@ class ChatRequest(BaseModel):
 
 class FridgeStatusPatch(BaseModel):
     status: FridgeStatus
+
+
+class FridgeItemCreate(BaseModel):
+    name: str
+    quantity: float = 1.0
+    unit: str = "pcs"
+    category: FridgeCategory = "other"
+    shelf_life_days: int = 7
 
 
 @app.get("/healthz")
@@ -114,6 +123,25 @@ async def undo_meal_log(meal_id: str, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Meal log not found")
     log_audit_event("meal_undo", user_id, meal_id=meal_id, undo_triggered=True)
     return {"status": "deleted", "meal_id": meal_id}
+
+
+@app.post("/api/actions/fridge")
+async def create_fridge_item(
+    body: FridgeItemCreate, request: Request
+) -> dict[str, Any]:
+    """Deterministic 1-tap add for pantry/fridge items (zero LLM latency)."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    item = FridgeItem(
+        name=body.name.strip(),
+        quantity=body.quantity,
+        unit=body.unit.strip() or "pcs",
+        category=body.category,
+        expires_at=date.today() + timedelta(days=max(1, body.shelf_life_days)),
+    )
+    saved = repo.upsert_fridge_items(user_id, [item])
+    log_audit_event("fridge_item_added_direct", user_id, item_id=saved[0].id, name=item.name)
+    return {"status": "ok", "item": saved[0].model_dump(mode="json")}
 
 
 @app.patch("/api/actions/fridge/{item_id}")
@@ -208,6 +236,13 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
                     },
                 )
         except Exception as exc:  # noqa: BLE001  # pragma: no cover - runtime safety
-            yield _sse("error", {"message": str(exc)})
+            msg = str(exc)
+            if "RefreshError" in type(exc).__name__ or "metadata.google.internal" in msg or "DefaultCredentialsError" in type(exc).__name__:
+                msg = (
+                    "Vertex AI Application Default Credentials (ADC) not found on this machine. "
+                    "Run once in your terminal: gcloud auth application-default login --project=ces-japac-demos "
+                    "(or set GOOGLE_GENAI_USE_VERTEXAI=false and GOOGLE_API_KEY=... in .env), then retry."
+                )
+            yield _sse("error", {"message": msg})
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
