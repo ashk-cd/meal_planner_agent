@@ -2,266 +2,2306 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Munch &amp; Match — Eclectic Meal Planner Agent</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Munch &amp; Match — Personal AI meal planner for logging calories and macros, tracking fridge expiry, comparing cooked vs. ordered spend, and planning balanced weekly menus." />
+  <title>Munch &amp; Match — AI Meal Planner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --cream: #FFF9F0;
+      --canvas: #F2E5CF;
+      --canvas-deep: #E8D5B7;
+      --surface: #FFFDF8;
+      --surface-soft: #F9F1E4;
+      --surface-muted: #EFE3CE;
+      --tint-amber: #FCECC8;
+      --tint-matcha: #DFEFE2;
+      --tint-berry: #F8E0E7;
+      --tint-terra: #FDE5DC;
+      --tint-slate: #E7E8F5;
       --ink: #1F1A17;
-      --terracotta: #E76F51;
-      --matcha: #4D8B55;
-      --saffron: #F4B942;
-      --berry: #9B3D6B;
+      --ink-2: #4A3F38;
+      --ink-muted: #72655B;
+      --line: rgba(31, 26, 23, 0.13);
+      --border: #241D18;
+      --terra: #DC5836;
+      --terra-hover: #C44727;
+      --matcha: #2E7140;
+      --matcha-soft: #4B915C;
+      --saffron: #F0B643;
+      --berry: #A83A5B;
+      --radius-xl: 20px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-card: 3px 3px 0 var(--border);
+      --shadow-sm: 2px 2px 0 var(--border);
+      --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     }
-    body {
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: var(--font-body);
       color: var(--ink);
-      background-color: var(--cream);
+      background-color: var(--canvas);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background-image:
-        linear-gradient(180deg, rgba(255, 249, 240, 0.78) 0%, rgba(255, 245, 232, 0.86) 100%),
+        radial-gradient(ellipse 68% 72% at 50% 50%, rgba(242, 229, 207, 0.88) 0%, rgba(242, 229, 207, 0.48) 70%, rgba(242, 229, 207, 0.16) 100%),
         url('/static/assets/kitchen-bg.jpg');
       background-size: cover;
       background-position: center;
-      background-attachment: fixed;
+      background-repeat: no-repeat;
     }
-    .font-display { font-family: 'Fraunces', Georgia, serif; }
-    .eclectic-card {
-      background: rgba(255, 253, 249, 0.94);
-      backdrop-filter: blur(8px);
-      border: 2px solid var(--ink);
-      box-shadow: 4px 4px 0px var(--ink);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
     }
-    .eclectic-card:hover {
+
+    button {
+      cursor: pointer;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* App Shell */
+    .app-shell {
+      width: 100%;
+      max-width: 1180px;
+      height: 100%;
+      max-height: 900px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    /* Tactile Surfaces */
+    .panel {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+    }
+
+    .btn-tactile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1.75px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.14s ease;
+    }
+
+    .btn-tactile:hover:not(:disabled) {
       transform: translate(-1px, -1px);
-      box-shadow: 5px 5px 0px var(--ink);
+      box-shadow: 3px 3px 0 var(--border);
     }
-    .eclectic-btn {
-      border: 2px solid var(--ink);
-      box-shadow: 2px 2px 0px var(--ink);
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
+
+    .btn-tactile:active:not(:disabled) {
+      transform: translate(1.5px, 1.5px);
+      box-shadow: 0 0 0 var(--border);
     }
-    .eclectic-btn:active {
-      transform: translate(2px, 2px);
-      box-shadow: 0px 0px 0px var(--ink);
+
+    .btn-tactile:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
-    .fridge-magnet {
-      position: relative;
-      background: rgba(255, 253, 248, 0.96);
-      border: 2px solid var(--ink);
-      box-shadow: 3px 3px 0px var(--ink);
+
+    .btn-primary {
+      background: var(--terra);
+      color: #FFFFFF;
     }
-    .fridge-magnet::before {
-      content: '';
-      position: absolute;
-      top: -7px;
-      left: 50%;
-      transform: translateX(-50%) rotate(-2deg);
-      width: 44px;
-      height: 12px;
-      background: rgba(244, 185, 66, 0.72);
-      border: 1px solid rgba(31, 26, 23, 0.25);
-      border-radius: 2px;
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--terra-hover);
     }
-    @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px) rotate(-4deg); }
-      50% { transform: translateY(-10px) rotate(5deg); }
+
+    .btn-amber {
+      background: var(--saffron);
+      color: var(--ink);
     }
-    @keyframes wiggle {
-      0%, 100% { transform: rotate(-3deg); }
-      50% { transform: rotate(4deg); }
+
+    .btn-matcha {
+      background: var(--tint-matcha);
+      color: #1B4727;
     }
-    .float-doodle { animation: floatSlow 5.5s ease-in-out infinite; }
-    .wiggle-mascot { animation: wiggle 3.2s ease-in-out infinite; }
-    .doodle-bg {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
+
+    .btn-matcha:hover:not(:disabled) {
+      background: #CBE4D0;
+    }
+
+    .btn-berry {
+      background: var(--tint-berry);
+      color: #6B1F37;
+    }
+
+    .btn-berry:hover:not(:disabled) {
+      background: #F2CAD6;
+    }
+
+    .btn-soft {
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+
+    .btn-soft:hover:not(:disabled) {
+      background: var(--tint-amber);
+    }
+
+    .btn-link {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--terra-hover);
+      border-radius: 6px;
+    }
+
+    .btn-link:hover {
+      background: var(--tint-terra);
+    }
+
+    /* Header */
+    .topbar {
+      flex-shrink: 0;
       overflow: hidden;
-      z-index: 0;
+    }
+
+    .art-ribbon {
+      display: none;
+      height: 30px;
+      width: 100%;
+      background-image:
+        linear-gradient(180deg, rgba(255, 253, 248, 0.04) 0%, rgba(255, 253, 248, 0.42) 72%, var(--surface) 100%),
+        url('/static/assets/kitchen-bg.jpg');
+      background-size: 130% auto;
+      background-position: center 2%;
+      background-repeat: no-repeat;
+    }
+
+    .topbar-inner {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1.75px solid var(--border);
+      background: var(--tint-amber);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.18);
+      display: block;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      line-height: 1.1;
+    }
+
+    /* Segmented Navigation */
+    .nav-tabs {
+      justify-self: center;
+      display: inline-grid;
+      grid-template-columns: repeat(4, minmax(84px, auto));
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-muted);
+      border: 1.75px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border: 1.5px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .nav-tab:hover:not(.is-active) {
+      background: rgba(255, 253, 248, 0.65);
+      color: var(--ink);
+    }
+
+    .nav-tab.is-active {
+      border-color: var(--border);
+      color: var(--ink);
+      box-shadow: 1.5px 1.5px 0 var(--border);
+    }
+
+    .nav-tab[data-tab="chat"].is-active { background: var(--saffron); }
+    .nav-tab[data-tab="fridge"].is-active { background: #BFE2C6; }
+    .nav-tab[data-tab="insights"].is-active { background: #F4C3D2; }
+    .nav-tab[data-tab="plan"].is-active { background: #C9CDF0; }
+
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    /* Header Calorie Meter */
+    .header-meter {
+      min-width: 174px;
+      text-align: right;
+    }
+
+    .header-meter-top {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--matcha);
+      line-height: 1.15;
+    }
+
+    .header-meter-top.is-over {
+      color: var(--berry);
+    }
+
+    .header-meter-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-top: 1px;
+    }
+
+    .meter-track {
+      height: 7px;
+      width: 100%;
+      margin-top: 5px;
+      background: var(--surface-muted);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--matcha-soft) 0%, var(--saffron) 68%, var(--terra) 100%);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Main 2-Column Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.66fr) minmax(304px, 1fr);
+      gap: 14px;
+    }
+
+    .stage-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--surface-soft);
+    }
+
+    /* Chat View */
+    .chat-view {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mobile-kpi-strip {
+      display: none;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--surface-muted);
+      border-bottom: 1.5px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .mobile-kpi {
+      background: var(--surface);
+      border: 1.25px solid rgba(31, 26, 23, 0.22);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .mobile-kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .mobile-kpi-val {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 18px 18px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .messages {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 680px;
+      margin: auto;
+    }
+
+    .chat-scroll.has-messages .messages {
+      margin: 0 auto;
+    }
+
+    /* Opening Welcome Block */
+    .welcome-card {
+      background: var(--surface);
+      border: 1.75px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .welcome-banner {
+      height: 70px;
+      background-image:
+        linear-gradient(180deg, rgba(255, 253, 248, 0.08) 0%, rgba(252, 236, 200, 0.45) 75%, var(--surface) 100%),
+        url('/static/assets/kitchen-bg.jpg');
+      background-size: cover;
+      background-position: center 4%;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .welcome-body {
+      padding: 14px 16px 16px;
+    }
+
+    .welcome-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .welcome-mascot {
+      width: 50px;
+      height: 50px;
+      margin-top: -32px;
+      border-radius: 15px;
+      border: 2px solid var(--border);
+      background: var(--tint-amber);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .welcome-mascot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.18);
+      display: block;
+    }
+
+    .welcome-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .welcome-copy {
+      margin: 6px 0 0;
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--ink-2);
+    }
+
+    .starter-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    .starter-tile {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      padding: 11px 12px;
+      border: 1.75px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .starter-tile:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--border);
+    }
+
+    .starter-tile:active {
+      transform: translate(1.5px, 1.5px);
+      box-shadow: 0 0 0 var(--border);
+    }
+
+    .starter-tile--berry { background: var(--tint-berry); }
+    .starter-tile--amber { background: var(--tint-amber); }
+    .starter-tile--slate { background: var(--tint-slate); }
+    .starter-tile--matcha { background: var(--tint-matcha); }
+
+    .starter-icon {
+      font-size: 19px;
+      line-height: 1;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+
+    .starter-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .starter-hint {
+      display: block;
+      margin-top: 3px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-2);
+      line-height: 1.28;
+    }
+
+    .photo-cta {
+      width: 100%;
+      margin-top: 9px;
+      padding: 10px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      background: var(--surface-soft);
+      border: 1.5px dashed rgba(31, 26, 23, 0.42);
+      border-radius: 13px;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .photo-cta:hover {
+      background: var(--tint-terra);
+      border-color: var(--border);
+    }
+
+    .photo-cta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .photo-cta-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--terra-hover);
+    }
+
+    .photo-cta-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .photo-cta-title {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .photo-cta-sub {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .chat-context-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: var(--tint-amber);
+      border-bottom: 1.5px solid var(--line);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .chat-context-text {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chat-context-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--matcha);
+      flex-shrink: 0;
+    }
+
+    .chat-context-dot.is-warn {
+      background: var(--terra);
+    }
+
+    .sample-card {
+      background: rgba(255, 253, 248, 0.82);
+      border: 1.5px solid rgba(31, 26, 23, 0.22);
+      border-radius: 15px;
+      padding: 10px 13px;
+    }
+
+    .chat-scroll.has-messages .sample-card {
+      display: none;
+    }
+
+    .sample-heading {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .sample-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .sample-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      padding: 6px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .sample-btn:hover {
+      background: var(--tint-amber);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .sample-arrow {
+      color: var(--ink-muted);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .photo-cta-action {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--terra-hover);
+      flex-shrink: 0;
+    }
+
+    /* Chat Bubbles */
+    .msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .msg-row--user {
+      justify-content: flex-end;
+    }
+
+    .msg-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--tint-amber);
+      overflow: hidden;
+      flex-shrink: 0;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+
+    .msg-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.18);
+      display: block;
+    }
+
+    .bubble-user {
+      max-width: min(84%, 520px);
+      background: var(--terra);
+      color: #FFFFFF;
+      border: 1.75px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: 16px 16px 5px 16px;
+      padding: 9px 13px;
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.42;
+      word-break: break-word;
+    }
+
+    .bubble-user img.upload-thumb {
+      display: block;
+      width: 176px;
+      max-width: 100%;
+      max-height: 160px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      margin-bottom: 6px;
+    }
+
+    .bubble-bot {
+      flex: 1;
+      min-width: 0;
+      max-width: min(92%, 610px);
+      background: var(--surface);
+      border: 1.75px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: 5px 16px 16px 16px;
+      padding: 11px 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .bubble-bot.is-error {
+      background: var(--tint-berry);
+      color: #6B1F37;
+    }
+
+    .md-body > *:first-child { margin-top: 0; }
+    .md-body > *:last-child { margin-bottom: 0; }
+    .md-heading {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      margin: 10px 0 4px;
+      color: var(--ink);
+    }
+    .md-p {
+      margin: 0 0 6px;
+      color: var(--ink-2);
+    }
+    .md-list {
+      margin: 4px 0 6px;
+      padding-left: 18px;
+      color: var(--ink-2);
+    }
+    .md-list li {
+      margin-bottom: 3px;
+      line-height: 1.42;
+    }
+    .md-list li:last-child {
+      margin-bottom: 0;
+    }
+    .md-list li::marker {
+      color: var(--terra);
+      font-weight: 700;
+    }
+    .md-code {
+      background: var(--tint-amber);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+    }
+
+    /* Thinking indicator (local art, no external GIFs) */
+    .thinking-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    .dots {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--terra);
+      animation: dotBounce 1.1s ease-in-out infinite;
+    }
+
+    .dots span:nth-child(2) { animation-delay: 0.16s; background: var(--saffron); }
+    .dots span:nth-child(3) { animation-delay: 0.32s; background: var(--matcha-soft); }
+
+    @keyframes dotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    /* Rich Inline Agent Cards */
+    .agent-card {
+      margin-top: 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+      background: var(--surface-soft);
+      font-size: 12px;
+    }
+
+    .agent-card--meal { background: #F1F7F1; }
+    .agent-card--fridge { background: #EDF6F4; }
+    .agent-card--budget { background: var(--tint-amber); }
+    .agent-card--insights { background: #FDF2EC; }
+    .agent-card--plan { background: var(--tint-slate); }
+
+    .agent-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .agent-card-eyebrow {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--matcha);
+    }
+
+    .agent-card-eyebrow.is-pending {
+      color: #8D5B00;
+    }
+
+    .agent-card-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1.25px solid rgba(31, 26, 23, 0.35);
+      color: var(--ink);
+    }
+
+    .stat-pill--matcha { background: var(--tint-matcha); }
+    .stat-pill--amber { background: var(--tint-amber); }
+    .stat-pill--berry { background: var(--tint-berry); }
+    .stat-pill--slate { background: var(--tint-slate); }
+
+    .mini-btn {
+      padding: 5px 10px;
+      font-size: 11.5px;
+      border-radius: 9px;
+    }
+
+    .undo-link {
+      background: none;
+      border: none;
+      padding: 2px 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--berry);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      flex-shrink: 0;
+    }
+
+    .undo-link:disabled {
+      opacity: 0.6;
+      text-decoration: none;
+      color: var(--ink-muted);
+      cursor: default;
+    }
+
+    /* Docked Chat Composer */
+    .composer-wrap {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1.75px solid var(--border);
+      padding: 9px 12px;
+    }
+
+    .quick-rail {
+      display: none;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 8px;
+    }
+
+    .quick-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chat-view.is-active-thread .quick-rail {
+      display: flex;
+    }
+
+    .quick-chip {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1.25px solid rgba(31, 26, 23, 0.35);
+      background: var(--surface-soft);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-2);
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .quick-chip:hover {
+      background: var(--tint-amber);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .photo-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      margin-bottom: 8px;
+      background: var(--tint-matcha);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1B4727;
+    }
+
+    .photo-preview-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .photo-preview-info img {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      object-fit: cover;
+      border: 1.25px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .photo-preview-info span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .photo-clear {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1.25px solid var(--border);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .composer-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .composer-photo-btn {
+      padding: 9px 11px;
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+
+    .composer-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border: 1.75px solid rgba(31, 26, 23, 0.28);
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      font-size: 14px;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .composer-input::placeholder {
+      color: var(--ink-muted);
+    }
+
+    .composer-input:focus {
+      border-color: var(--border);
+      background: var(--surface);
+    }
+
+    .composer-send {
+      padding: 9px 16px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    /* Secondary Tab Views (Pantry, Insights, Plan) */
+    .tab-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-card {
+      background: var(--surface);
+      border: 1.75px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 13px 14px;
+    }
+
+    .section-card--pantry { background: linear-gradient(135deg, #FFFDF7 0%, #EEF6EF 100%); }
+    .section-card--insights { background: linear-gradient(135deg, #FFF9F5 0%, #FBF0F4 100%); }
+    .section-card--plan { background: linear-gradient(135deg, #F6F7FD 0%, #FFFBF0 100%); }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .section-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    /* Forms */
+    .pantry-form {
+      display: grid;
+      grid-template-columns: 2fr 0.72fr 0.85fr 1.25fr auto;
+      gap: 7px;
+      margin-top: 11px;
+      padding-top: 11px;
+      border-top: 1px dashed rgba(31, 26, 23, 0.25);
+    }
+
+    .field {
+      width: 100%;
+      min-width: 0;
+      padding: 7px 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .field:focus {
+      box-shadow: 0 0 0 2px rgba(240, 182, 67, 0.55);
+    }
+
+    .fridge-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .fridge-card {
+      background: var(--surface);
+      border: 1.75px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+
+    .fridge-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .fridge-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .fridge-emoji {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .fridge-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .fridge-qty {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-top: 1px;
+    }
+
+    .fresh-pill {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      border: 1.25px solid var(--border);
+    }
+
+    .fresh-pill--expired { background: #F5BFC9; color: #5F1223; }
+    .fresh-pill--soon { background: var(--tint-amber); color: #6B4400; }
+    .fresh-pill--fresh { background: var(--tint-matcha); color: #194726; }
+
+    .fridge-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+    }
+
+    .empty-card {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 1.75px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 20px 16px;
+      text-align: center;
+    }
+
+    .empty-title {
+      margin: 6px 0 4px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .empty-copy {
+      margin: 0 auto;
+      max-width: 380px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.4;
+    }
+
+    .staple-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .staple-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1.25px solid rgba(31, 26, 23, 0.35);
+      background: var(--surface-soft);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink);
+      transition: background-color 0.12s ease, transform 0.1s ease;
+    }
+
+    .staple-chip:hover {
+      background: var(--tint-matcha);
+      border-color: var(--border);
+      transform: translateY(-1px);
+    }
+
+    /* Insights Layout */
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric-card {
+      border: 1.75px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 13px 14px;
+    }
+
+    .metric-card--cooked { background: var(--tint-matcha); }
+    .metric-card--ordered { background: var(--tint-berry); }
+
+    .metric-eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-card--cooked .metric-eyebrow { color: #1C4A28; }
+    .metric-card--ordered .metric-eyebrow { color: #6B1F37; }
+
+    .metric-big {
+      font-family: var(--font-display);
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-top: 4px;
+      line-height: 1.08;
+    }
+
+    .metric-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      margin-top: 3px;
+    }
+
+    .metric-tag {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 253, 248, 0.88);
+      border: 1.25px solid rgba(31, 26, 23, 0.35);
+      color: var(--ink);
+    }
+
+    .ratio-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-muted);
+      border: 1.5px solid var(--border);
+      margin-top: 8px;
+    }
+
+    .ratio-cooked { background: var(--matcha-soft); height: 100%; }
+    .ratio-ordered { background: var(--berry); height: 100%; }
+
+    .receipt-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12.5px;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .receipt-row:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .receipt-label {
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+
+    .receipt-val {
+      font-weight: 800;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    /* Weekly Plan */
+    .plan-summary {
+      background: var(--tint-amber);
+      border: 1.75px solid var(--border);
+      border-radius: 13px;
+      box-shadow: var(--shadow-sm);
+      padding: 10px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .plan-days {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .day-card {
+      background: var(--surface);
+      border: 1.75px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .day-heading {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+      padding-bottom: 5px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .slot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .slot-name {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+    }
+
+    .slot-title {
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    /* Desktop Right Snapshot Rail */
+    .side-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .rail-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-card);
+      padding: 13px 14px;
+      flex-shrink: 0;
+    }
+
+    .rail-card--grow {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .rail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .rail-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ring-row {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .ring-box {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      flex-shrink: 0;
+    }
+
+    .ring-box svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.05;
+    }
+
+    .ring-pct {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .ring-caption {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .fuel-stats {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .fuel-primary {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .fuel-target {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .fuel-left {
+      display: inline-block;
+      margin-top: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--tint-matcha);
+      color: #1A4826;
+      border: 1px solid rgba(31, 26, 23, 0.25);
+    }
+
+    .fuel-left.is-over {
+      background: var(--tint-berry);
+      color: #6B1F37;
+    }
+
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 11px;
+    }
+
+    .macro-item {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .macro-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .macro-val {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-top: 1px;
+    }
+
+    .macro-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .macro-bar span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .meal-log-list {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meal-log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .meal-log-name {
+      font-weight: 700;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .meal-log-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .inline-add {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 9px;
+    }
+
+    .inline-pantry-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inline-pantry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      font-size: 12px;
+    }
+
+    .rail-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .rail-mini-tile {
+      border-radius: 11px;
+      padding: 8px 10px;
+      border: 1.25px solid rgba(31, 26, 23, 0.25);
+    }
+
+    .rail-mini-tile--cooked { background: var(--tint-matcha); }
+    .rail-mini-tile--ordered { background: var(--tint-berry); }
+
+    .rail-mini-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--ink-2);
+    }
+
+    .rail-mini-val {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    .rail-mini-sub {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+
+    .budget-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-2);
+      margin-top: 9px;
+    }
+
+    .plan-foot {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .muted-note {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    /* Subtle scrollbars */
+    .chat-scroll::-webkit-scrollbar,
+    .tab-scroll::-webkit-scrollbar,
+    .side-rail::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-scroll::-webkit-scrollbar-thumb,
+    .tab-scroll::-webkit-scrollbar-thumb,
+    .side-rail::-webkit-scrollbar-thumb {
+      background: rgba(31, 26, 23, 0.18);
+      border-radius: 999px;
+    }
+
+    /* Tablet & Mobile Native App Layout */
+    @media (max-width: 959px) {
+      body {
+        display: block;
+        background-image: none;
+        background-color: var(--surface-soft);
+      }
+
+      .app-shell {
+        max-width: none;
+        max-height: none;
+        height: 100dvh;
+        padding: 0;
+        gap: 0;
+      }
+
+      .art-ribbon {
+        display: block;
+      }
+
+      .topbar {
+        border: none;
+        border-bottom: 1.75px solid var(--border);
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .topbar-inner {
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 9px 10px;
+        padding: 6px 12px 10px;
+      }
+
+      .brand {
+        grid-row: 1;
+        grid-column: 1;
+      }
+
+      .brand-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+      }
+
+      .brand-title {
+        font-size: 17px;
+      }
+
+      .header-meter {
+        grid-row: 1;
+        grid-column: 2;
+        min-width: 0;
+      }
+
+      .header-meter-top {
+        font-size: 12.5px;
+      }
+
+      .header-meter .meter-track {
+        width: 118px;
+        margin-left: auto;
+      }
+
+      .nav-tabs {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .nav-tab {
+        padding: 7px 4px;
+        font-size: 12px;
+      }
+
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+
+      .stage-panel {
+        flex: 1;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .side-rail {
+        display: none;
+      }
+
+      .mobile-kpi-strip {
+        display: grid;
+      }
+
+      .chat-scroll {
+        padding: 12px 12px 10px;
+      }
+
+      .messages {
+        margin: 0 auto;
+      }
+
+      .chat-context-bar {
+        padding: 6px 12px;
+        font-size: 11.5px;
+      }
+
+      .welcome-banner {
+        height: 54px;
+      }
+
+      .welcome-body {
+        padding: 12px;
+      }
+
+      .welcome-mascot {
+        width: 44px;
+        height: 44px;
+        margin-top: -26px;
+      }
+
+      .welcome-title {
+        font-size: 17px;
+      }
+
+      .welcome-copy {
+        font-size: 12.5px;
+      }
+
+      .starter-grid {
+        gap: 8px;
+        margin-top: 11px;
+      }
+
+      .starter-tile {
+        padding: 10px;
+        gap: 8px;
+      }
+
+      .starter-label {
+        font-size: 12.5px;
+      }
+
+      .starter-hint {
+        font-size: 11px;
+      }
+
+      .composer-wrap {
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+      }
+
+      /* 16px prevents automatic Safari zoom on mobile input focus */
+      .composer-input,
+      .field {
+        font-size: 16px;
+      }
+
+      .composer-photo-label {
+        display: none;
+      }
+
+      .composer-photo-btn {
+        padding: 10px;
+      }
+
+      .composer-send {
+        padding: 10px 14px;
+      }
+
+      .tab-scroll {
+        padding: 11px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .pantry-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .pantry-form .span-2 {
+        grid-column: 1 / -1;
+      }
+
+      .fridge-grid,
+      .plan-days {
+        grid-template-columns: 1fr;
+      }
+
+      .metric-big {
+        font-size: 21px;
+      }
+    }
+
+    @media (max-width: 374px) {
+      .starter-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .nav-tab {
+        font-size: 11px;
+        gap: 3px;
+      }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- Playful Floating Kitchen Doodles -->
-  <div class="doodle-bg select-none" aria-hidden="true">
-    <span class="float-doodle absolute top-24 left-4 text-3xl opacity-35" style="animation-delay: 0s;">🍜</span>
-    <span class="float-doodle absolute top-44 right-6 text-3xl opacity-35" style="animation-delay: 1.2s;">🥑</span>
-    <span class="float-doodle absolute bottom-40 left-6 text-3xl opacity-30" style="animation-delay: 2.1s;">🥟</span>
-    <span class="float-doodle absolute bottom-28 right-8 text-3xl opacity-35" style="animation-delay: 0.7s;">🌶️</span>
-    <span class="float-doodle absolute top-1/2 left-3 text-2xl opacity-25" style="animation-delay: 3s;">🍊</span>
-  </div>
-
-  <!-- Sticky Bistro Header + Calorie Meter -->
-  <header class="sticky top-0 z-20 px-3 pt-3">
-    <div class="max-w-2xl mx-auto eclectic-card rounded-3xl px-4 py-3">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl border-2 border-stone-900 bg-amber-100 overflow-hidden shrink-0 wiggle-mascot shadow-[2px_2px_0px_#1F1A17]">
+<body>
+  <div class="app-shell">
+    <!-- Compact Top Bar -->
+    <header class="panel topbar">
+      <div class="art-ribbon" aria-hidden="true"></div>
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-avatar">
             <img src="/static/assets/chef-mascot.jpg" alt="Chef Dumpling"
-                 class="w-full h-full object-cover"
-                 onerror="this.parentElement.innerHTML='<div class=\'w-full h-full flex items-center justify-center text-2xl\'>🥟</div>'" />
+                 onerror="this.parentElement.textContent='🥟'" />
           </div>
           <div>
-            <h1 class="font-display text-xl font-extrabold tracking-tight text-stone-900 leading-none">
-              Munch &amp; Match
-            </h1>
-            <p class="text-[11px] font-medium text-stone-600 mt-0.5">
-              Your eclectic AI sous-chef · 5 ADK Skills
-            </p>
+            <h1 class="brand-title">Munch &amp; Match</h1>
+            <p class="brand-sub">AI sous-chef &middot; 5 ADK skills</p>
           </div>
         </div>
-        <div id="kcalBadge" class="text-right">
-          <div class="text-sm font-bold text-emerald-800">-- / -- kcal</div>
-          <div class="text-[11px] text-stone-600">Protein: --g</div>
+
+        <nav class="nav-tabs" role="tablist" aria-label="Meal planner sections">
+          <button type="button" role="tab" aria-selected="true" data-tab="chat" id="tab-chat" class="nav-tab is-active" onclick="switchTab('chat')">Chat</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="fridge" id="tab-fridge" class="nav-tab" onclick="switchTab('fridge')">Pantry <span id="pantryTabCount" class="tab-count tabular" hidden>0</span></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="insights" id="tab-insights" class="nav-tab" onclick="switchTab('insights')">Insights</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="plan" id="tab-plan" class="nav-tab" onclick="switchTab('plan')">Plan</button>
+        </nav>
+
+        <div class="header-meter tabular">
+          <div id="headerKcal" class="header-meter-top">-- / -- kcal</div>
+          <div id="headerProtein" class="header-meter-sub">Protein --g</div>
+          <div class="meter-track" aria-hidden="true">
+            <div id="kcalBar" class="meter-fill"></div>
+          </div>
         </div>
       </div>
+    </header>
 
-      <!-- Striped Playful Calorie Bar -->
-      <div class="mt-2.5 h-3 w-full bg-amber-100/90 border-2 border-stone-900 rounded-full overflow-hidden">
-        <div id="kcalBar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-orange-500 transition-all duration-500" style="width: 0%"></div>
-      </div>
-
-      <!-- Navigation Tabs -->
-      <nav class="mt-3 grid grid-cols-4 gap-1.5 text-xs font-bold">
-        <button onclick="switchTab('chat')" id="tab-chat" class="eclectic-btn py-1.5 rounded-xl bg-amber-300 text-stone-900">💬 Chat</button>
-        <button onclick="switchTab('fridge')" id="tab-fridge" class="eclectic-btn py-1.5 rounded-xl bg-white text-stone-700">🧊 Pantry</button>
-        <button onclick="switchTab('insights')" id="tab-insights" class="eclectic-btn py-1.5 rounded-xl bg-white text-stone-700">📊 Insights</button>
-        <button onclick="switchTab('plan')" id="tab-plan" class="eclectic-btn py-1.5 rounded-xl bg-white text-stone-700">🗓️ Plan</button>
-      </nav>
-    </div>
-  </header>
-
-  <main class="relative z-10 max-w-2xl w-full mx-auto flex-1 px-4 py-4 pb-32">
-    <!-- TAB 1: CHAT -->
-    <section id="view-chat" class="space-y-3.5">
-      <!-- Quick Craving / Action Chips -->
-      <div class="flex flex-wrap gap-2">
-        <button onclick="sendQuick('What should I order for dinner tonight?')" class="eclectic-btn text-xs font-semibold bg-rose-100 hover:bg-rose-200 px-3 py-1.5 rounded-full">🛵 What to order next?</button>
-        <button onclick="sendQuick('Log lunch: ordered chicken rice and iced lemon tea, SGD 8.50')" class="eclectic-btn text-xs font-semibold bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-full">🍛 Log a meal</button>
-        <button onclick="sendQuick('Give me my weekly cooked vs ordered insights')" class="eclectic-btn text-xs font-semibold bg-indigo-100 hover:bg-indigo-200 px-3 py-1.5 rounded-full">✨ Weekly insights</button>
-        <button onclick="sendQuick('Build a 7-day meal plan using my expiring fridge items')" class="eclectic-btn text-xs font-semibold bg-emerald-100 hover:bg-emerald-200 px-3 py-1.5 rounded-full">🥬 7-day plan</button>
-      </div>
-
-      <!-- Messages -->
-      <div id="messages" class="space-y-3">
-        <div class="eclectic-card rounded-3xl p-4 flex gap-3 items-start">
-          <div class="w-10 h-10 rounded-full border-2 border-stone-900 bg-amber-100 overflow-hidden shrink-0">
-            <img src="/static/assets/chef-mascot.jpg" alt="Chef" class="w-full h-full object-cover"
-                 onerror="this.parentElement.innerHTML='<div class=\'w-full h-full flex items-center justify-center text-xl\'>🥟</div>'" />
+    <!-- Primary Workspace -->
+    <div class="workspace">
+      <main class="panel stage-panel">
+        <!-- TAB 1: CHAT -->
+        <section id="view-chat" class="chat-view" aria-labelledby="tab-chat">
+          <div id="chatContextBar" class="chat-context-bar tabular">
+            <span class="chat-context-text">
+              <span class="chat-context-dot" aria-hidden="true"></span>
+              <span>Ready to log meals, scan photos, or plan your week</span>
+            </span>
+            <button type="button" class="btn-link" onclick="switchTab('fridge')">Pantry &rarr;</button>
           </div>
-          <div class="flex-1">
-            <div class="font-display font-bold text-base text-stone-900">Hey! What’s cooking (or arriving at the door)?</div>
-            <p class="text-xs text-stone-600 mt-1 leading-relaxed">
-              Tell me what you ate, drop a photo of your plate or fridge, ask what to order next, or check how much time &amp; money you spent cooking vs. ordering this week.
-            </p>
-            <div class="mt-2.5 flex items-center gap-2">
-              <img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExaXJqam41YnJ2OWc2MWp4cTZ0dGZia3U1cGQ2dWx3YnJ6cnM4cXF5MyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/13LlAxmDwAkopO/giphy.gif"
-                   alt="Chef cooking vibes"
-                   class="w-14 h-10 object-cover rounded-xl border-2 border-stone-900"
-                   onerror="this.style.display='none'" />
-              <span class="text-[11px] font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full border border-orange-300">
-                🔥 Tip: Check Pantry tab for items expiring soon!
-              </span>
+          <div class="mobile-kpi-strip tabular" aria-label="Today's quick summary">
+            <div class="mobile-kpi">
+              <span class="mobile-kpi-label">Left today</span>
+              <span id="mobKcalLeft" class="mobile-kpi-val">-- kcal</span>
+            </div>
+            <div class="mobile-kpi">
+              <span class="mobile-kpi-label">Protein</span>
+              <span id="mobProtein" class="mobile-kpi-val">-- / --g</span>
+            </div>
+            <div class="mobile-kpi">
+              <span class="mobile-kpi-label">Week spend</span>
+              <span id="mobSpend" class="mobile-kpi-val">--</span>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- TAB 2: FRIDGE & PANTRY -->
-    <section id="view-fridge" class="hidden space-y-4">
-      <div class="eclectic-card rounded-3xl p-4 bg-gradient-to-r from-amber-50 to-emerald-50 space-y-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="font-display text-lg font-extrabold text-stone-900">🧊 My Fridge &amp; Pantry</h2>
-            <p class="text-xs text-stone-600">Add items instantly below, or snap a fridge photo in Chat.</p>
+          <div id="chatScroll" class="chat-scroll">
+            <div id="messages" class="messages">
+              <article id="welcomeCard" class="welcome-card">
+                <div class="welcome-banner" aria-hidden="true"></div>
+                <div class="welcome-body">
+                  <div class="welcome-head">
+                    <div class="welcome-mascot">
+                      <img src="/static/assets/chef-mascot.jpg" alt="Chef Dumpling"
+                           onerror="this.parentElement.textContent='🥟'" />
+                    </div>
+                    <h2 class="welcome-title">What’s cooking — or on its way?</h2>
+                  </div>
+                  <p class="welcome-copy">
+                    Log a meal in plain text, upload a plate or fridge photo for instant estimates, get dinner ideas matched to your budget, or plan your week around expiring groceries.
+                  </p>
+
+                  <div class="starter-grid">
+                    <button type="button" class="starter-tile starter-tile--berry" onclick="sendQuick('What should I order for dinner tonight?')">
+                      <span class="starter-icon" aria-hidden="true">🛵</span>
+                      <span>
+                        <span class="starter-label">What to order</span>
+                        <span class="starter-hint">Matches your calories &amp; spend</span>
+                      </span>
+                    </button>
+                    <button type="button" class="starter-tile starter-tile--amber" onclick="sendQuick('Log lunch: ordered chicken rice and iced lemon tea, SGD 8.50')">
+                      <span class="starter-icon" aria-hidden="true">🍛</span>
+                      <span>
+                        <span class="starter-label">Log a meal</span>
+                        <span class="starter-hint">Auto-saves with 1-tap undo</span>
+                      </span>
+                    </button>
+                    <button type="button" class="starter-tile starter-tile--slate" onclick="sendQuick('Give me my weekly cooked vs ordered insights')">
+                      <span class="starter-icon" aria-hidden="true">📊</span>
+                      <span>
+                        <span class="starter-label">Weekly insights</span>
+                        <span class="starter-hint">Cook vs. order cost &amp; time</span>
+                      </span>
+                    </button>
+                    <button type="button" class="starter-tile starter-tile--matcha" onclick="sendQuick('Build a 7-day meal plan using my expiring fridge items')">
+                      <span class="starter-icon" aria-hidden="true">🗓️</span>
+                      <span>
+                        <span class="starter-label">7-day menu</span>
+                        <span class="starter-hint">Uses expiring pantry items first</span>
+                      </span>
+                    </button>
+                  </div>
+
+                  <button type="button" class="photo-cta" onclick="document.getElementById('photoInput').click()">
+                    <span class="photo-cta-left">
+                      <span class="photo-cta-badge" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                      </span>
+                      <span class="photo-cta-text">
+                        <span class="photo-cta-title">Snap a plate or fridge photo</span>
+                        <span class="photo-cta-sub">Compressed automatically for fast macro or pantry scanning</span>
+                      </span>
+                    </span>
+                    <span class="photo-cta-action">Upload &rarr;</span>
+                  </button>
+                </div>
+              </article>
+
+              <div class="sample-card" aria-label="Example prompts">
+                <div class="sample-heading">Try asking</div>
+                <div class="sample-list">
+                  <button type="button" class="sample-btn" onclick="sendQuick('Had a grilled salmon avocado bowl for lunch, cooked, about 580 kcal')">
+                    <span>“Had a grilled salmon avocado bowl, cooked, ~580 kcal”</span>
+                    <span class="sample-arrow" aria-hidden="true">&nearr;</span>
+                  </button>
+                  <button type="button" class="sample-btn" onclick="sendQuick('I just bought 6 eggs, baby spinach, Greek yogurt, and firm tofu')">
+                    <span>“Bought 6 eggs, baby spinach, Greek yogurt, and tofu”</span>
+                    <span class="sample-arrow" aria-hidden="true">&nearr;</span>
+                  </button>
+                  <button type="button" class="sample-btn" onclick="sendQuick('Suggest a high-protein dinner to order under SGD 15 and 650 kcal')">
+                    <span>“High-protein dinner to order under SGD 15 &amp; 650 kcal”</span>
+                    <span class="sample-arrow" aria-hidden="true">&nearr;</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-          <button onclick="document.getElementById('pantryAddForm').classList.toggle('hidden')"
-                  class="eclectic-btn text-xs font-bold bg-emerald-300 hover:bg-emerald-400 px-3 py-2 rounded-xl">
-            + Add Item
-          </button>
-        </div>
-        <form id="pantryAddForm" onsubmit="addPantryItemDirect(event)" class="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 border-t border-dashed border-stone-300">
-          <input id="pantryName" type="text" required placeholder="Item (e.g. Avocado)"
-                 class="col-span-2 bg-white border-2 border-stone-900 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none" />
-          <input id="pantryQty" type="number" step="0.5" min="0.5" value="1" placeholder="Qty"
-                 class="bg-white border-2 border-stone-900 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none" />
-          <input id="pantryUnit" type="text" value="pcs" placeholder="Unit"
-                 class="bg-white border-2 border-stone-900 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none" />
-          <select id="pantryCategory" class="bg-white border-2 border-stone-900 rounded-xl px-2 py-1.5 text-xs focus:outline-none">
-            <option value="produce">🥬 Produce</option>
-            <option value="protein">🍗 Protein</option>
-            <option value="dairy">🥛 Dairy</option>
-            <option value="pantry">🫙 Pantry</option>
-            <option value="beverages">🧋 Drinks</option>
-            <option value="other">🧺 Other</option>
-          </select>
-          <button type="submit" class="eclectic-btn bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl px-3 py-1.5">
-            Save
-          </button>
-        </form>
-      </div>
-      <div id="fridgeList" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1"></div>
-    </section>
 
-    <!-- TAB 3: WEEKLY INSIGHTS -->
-    <section id="view-insights" class="hidden space-y-4">
-      <div class="eclectic-card rounded-3xl p-4 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-50 via-amber-50 to-indigo-50">
-        <div>
-          <h2 class="font-display text-lg font-extrabold text-stone-900">📊 Cooked vs. Ordered</h2>
-          <p class="text-xs text-stone-600">Your last 7 days of spend, kitchen effort &amp; calories.</p>
-        </div>
-        <img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExaXJqam41YnJ2OWc2MWp4cTZ0dGZia3U1cGQ2dWx3YnJ6cnM4cXF5MyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/l0MYyoYPvz22wTXkQ/giphy.gif"
-             alt="Delicious food gif"
-             class="w-16 h-12 object-cover rounded-xl border-2 border-stone-900 shrink-0"
-             onerror="this.style.display='none'" />
-      </div>
-      <div id="insightsContainer" class="space-y-3.5"></div>
-    </section>
+          <!-- Docked Composer -->
+          <footer id="chatFooter" class="composer-wrap">
+            <div class="quick-rail" aria-label="Quick prompts">
+              <button type="button" class="quick-chip" onclick="sendQuick('What should I order for dinner tonight?')">What to order</button>
+              <button type="button" class="quick-chip" onclick="sendQuick('Log lunch: ordered chicken rice and iced lemon tea, SGD 8.50')">Log chicken rice</button>
+              <button type="button" class="quick-chip" onclick="sendQuick('Give me my weekly cooked vs ordered insights')">Weekly insights</button>
+              <button type="button" class="quick-chip" onclick="sendQuick('Build a 7-day meal plan using my expiring fridge items')">7-day plan</button>
+            </div>
+            <div id="photoPreview" class="photo-preview" hidden>
+              <div id="photoPreviewInfo" class="photo-preview-info"></div>
+              <button type="button" class="photo-clear" onclick="clearPhoto()" aria-label="Remove attached photo">&times;</button>
+            </div>
+            <form id="chatForm" class="composer-form">
+              <label class="btn-tactile btn-soft composer-photo-btn" title="Upload plate or fridge photo">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <span class="composer-photo-label">Photo</span>
+                <input id="photoInput" type="file" accept="image/*" hidden onchange="onPhotoSelected(event)" />
+              </label>
+              <input id="chatInput" type="text" class="composer-input" autocomplete="off"
+                     placeholder="Log a meal, update pantry, or ask what to order..." />
+              <button id="sendBtn" type="submit" class="btn-tactile btn-primary composer-send">
+                <span>Send</span>
+              </button>
+            </form>
+          </footer>
+        </section>
 
-    <!-- TAB 4: WEEKLY PLAN -->
-    <section id="view-plan" class="hidden space-y-4">
-      <div class="eclectic-card rounded-3xl p-4 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-amber-50">
-        <div>
-          <h2 class="font-display text-lg font-extrabold text-stone-900">🗓️ This Week’s Menu</h2>
-          <p class="text-xs text-stone-600">Balanced cook + order days using your pantry first.</p>
-        </div>
-        <button onclick="switchTab('chat'); sendQuick('Create and save a 7-day meal plan balancing cooking and ordering using my fridge items')"
-                class="eclectic-btn text-xs font-bold bg-amber-300 hover:bg-amber-400 px-3 py-2 rounded-xl">
-          ✨ Generate Plan
-        </button>
-      </div>
-      <div id="planContainer" class="space-y-2.5"></div>
-    </section>
-  </main>
+        <!-- TAB 2: FRIDGE & PANTRY -->
+        <section id="view-fridge" class="tab-scroll" aria-labelledby="tab-fridge" hidden>
+          <div class="section-card section-card--pantry">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Fridge &amp; Pantry</h2>
+                <p class="section-sub">Add groceries here, tap a staple below, or upload a fridge photo in Chat.</p>
+              </div>
+              <button type="button" class="btn-tactile btn-matcha mini-btn" onclick="togglePantryForm()">+ Quick Add</button>
+            </div>
+            <form id="pantryAddForm" class="pantry-form" onsubmit="addPantryItemDirect(event)">
+              <input id="pantryName" type="text" required class="field span-2" placeholder="Item (e.g. Avocado)" />
+              <input id="pantryQty" type="number" step="0.5" min="0.5" value="1" class="field tabular" aria-label="Quantity" placeholder="Qty" />
+              <input id="pantryUnit" type="text" value="pcs" class="field" aria-label="Unit" placeholder="Unit" />
+              <select id="pantryCategory" class="field" aria-label="Category">
+                <option value="produce">Produce</option>
+                <option value="protein">Protein</option>
+                <option value="dairy">Dairy</option>
+                <option value="pantry">Pantry</option>
+                <option value="beverages">Drinks</option>
+                <option value="other">Other</option>
+              </select>
+              <button type="submit" class="btn-tactile btn-primary mini-btn">Save</button>
+            </form>
+          </div>
+          <div id="fridgeList" class="fridge-grid"></div>
+        </section>
 
-  <!-- Fixed Bottom Chat Bar -->
-  <footer id="chatFooter" class="fixed bottom-0 inset-x-0 z-20 p-3">
-    <div class="max-w-2xl mx-auto eclectic-card rounded-2xl p-2">
-      <form id="chatForm" class="flex items-center gap-2">
-        <label class="eclectic-btn cursor-pointer px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-stone-900 text-xs font-bold shrink-0" title="Upload plate or fridge photo">
-          📸 Photo
-          <input id="photoInput" type="file" accept="image/*" class="hidden" onchange="onPhotoSelected(event)" />
-        </label>
-        <input id="chatInput" type="text" placeholder="Log a meal, update pantry, or ask what to order..."
-               class="flex-1 bg-transparent px-2 py-2 text-sm text-stone-900 placeholder-stone-500 focus:outline-none" />
-        <button type="submit" class="eclectic-btn bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold px-4 py-2 rounded-xl">
-          Send
-        </button>
-      </form>
-      <div id="photoPreview" class="mt-1.5 px-2 hidden text-xs font-semibold text-emerald-800"></div>
+        <!-- TAB 3: WEEKLY INSIGHTS -->
+        <section id="view-insights" class="tab-scroll" aria-labelledby="tab-insights" hidden>
+          <div class="section-card section-card--insights">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Cooked vs. Ordered</h2>
+                <p id="insightsRange" class="section-sub">Your last 7 days of spend, kitchen effort, and calories.</p>
+              </div>
+              <button type="button" class="btn-tactile btn-soft mini-btn" onclick="switchTab('chat'); sendQuick('Give me my weekly cooked vs ordered insights and one actionable tip')">Ask Coach</button>
+            </div>
+          </div>
+          <div id="insightsContainer" style="display:flex;flex-direction:column;gap:11px;"></div>
+        </section>
+
+        <!-- TAB 4: WEEKLY PLAN -->
+        <section id="view-plan" class="tab-scroll" aria-labelledby="tab-plan" hidden>
+          <div class="section-card section-card--plan">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">This Week’s Menu</h2>
+                <p class="section-sub">Balanced cook and order lineup prioritizing pantry items first.</p>
+              </div>
+              <button type="button" class="btn-tactile btn-amber mini-btn"
+                      onclick="switchTab('chat'); sendQuick('Create and save a 7-day meal plan balancing cooking and ordering using my fridge items')">
+                Generate Plan
+              </button>
+            </div>
+          </div>
+          <div id="planContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </section>
+      </main>
+
+      <!-- Desktop Live Kitchen Snapshot Sidebar -->
+      <aside class="side-rail" aria-label="Kitchen snapshot">
+        <div class="rail-card tabular">
+          <div class="rail-head">
+            <h2 class="rail-title">Today’s Fuel</h2>
+            <span id="railDate" class="muted-note"></span>
+          </div>
+          <div class="ring-row">
+            <div class="ring-box">
+              <svg viewBox="0 0 80 80" aria-hidden="true">
+                <circle cx="40" cy="40" r="32" fill="none" stroke="#EFE3CE" stroke-width="8" />
+                <circle id="ringArc" cx="40" cy="40" r="32" fill="none" stroke="#3B834D" stroke-width="8"
+                        stroke-linecap="round" stroke-dasharray="201.06" stroke-dashoffset="201.06"
+                        style="transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;" />
+              </svg>
+              <div class="ring-center">
+                <span id="ringPct" class="ring-pct">0%</span>
+                <span class="ring-caption">daily</span>
+              </div>
+            </div>
+            <div class="fuel-stats">
+              <div id="railKcal" class="fuel-primary">0</div>
+              <div id="railKcalTarget" class="fuel-target">of 1,900 kcal target</div>
+              <span id="railKcalLeft" class="fuel-left">1,900 left</span>
+            </div>
+          </div>
+          <div class="macro-grid">
+            <div class="macro-item">
+              <div class="macro-label">Protein</div>
+              <div id="macroProtein" class="macro-val">0/120g</div>
+              <div class="macro-bar"><span id="barProtein" style="background: var(--matcha-soft);"></span></div>
+            </div>
+            <div class="macro-item">
+              <div class="macro-label">Carbs</div>
+              <div id="macroCarbs" class="macro-val">0g</div>
+              <div class="macro-bar"><span id="barCarbs" style="background: var(--saffron);"></span></div>
+            </div>
+            <div class="macro-item">
+              <div class="macro-label">Fat</div>
+              <div id="macroFat" class="macro-val">0g</div>
+              <div class="macro-bar"><span id="barFat" style="background: var(--terra);"></span></div>
+            </div>
+          </div>
+          <div id="railMeals" class="meal-log-list">
+            <p class="muted-note">No meals logged today yet.</p>
+          </div>
+        </div>
+
+        <div class="rail-card rail-card--grow">
+          <div class="rail-head">
+            <h2 class="rail-title">Pantry Pulse <span id="railPantryBadge" class="tab-count tabular">0</span></h2>
+            <button type="button" class="btn-link" onclick="switchTab('fridge')">Manage &rarr;</button>
+          </div>
+          <form class="inline-add" onsubmit="addPantryItemInline(event)">
+            <input id="railPantryInput" type="text" class="field" placeholder="Quick add item..." required />
+            <button type="submit" class="btn-tactile btn-matcha mini-btn" aria-label="Add pantry item">+</button>
+          </form>
+          <div id="railPantryList" class="inline-pantry-list"></div>
+        </div>
+
+        <div class="rail-card tabular">
+          <div class="rail-head">
+            <h2 class="rail-title">This Week</h2>
+            <button type="button" class="btn-link" onclick="switchTab('insights')">Details &rarr;</button>
+          </div>
+          <div id="railWeekBody"></div>
+        </div>
+      </aside>
     </div>
-  </footer>
+  </div>
 
   <script>
     let sessionId = null;
     let pendingImageB64 = null;
     let pendingImageMime = 'image/jpeg';
+    let isStreaming = false;
+    const cardDraftStore = {};
+    let draftSeq = 0;
+
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 32;
 
     const CATEGORY_EMOJI = {
       produce: '🥬',
@@ -272,27 +2312,66 @@
       other: '🧺',
     };
 
-    const THINKING_GIFS = [
-      'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExaXJqam41YnJ2OWc2MWp4cTZ0dGZia3U1cGQ2dWx3YnJ6cnM4cXF5MyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/13LlAxmDwAkopO/giphy.gif',
-      'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExaXJqam41YnJ2OWc2MWp4cTZ0dGZia3U1cGQ2dWx3YnJ6cnM4cXF5MyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/26BRKVjKt826nuxC8/giphy.gif',
+    const QUICK_STAPLES = [
+      { name: 'Eggs', qty: 6, unit: 'pcs', category: 'protein', days: 14 },
+      { name: 'Baby Spinach', qty: 1, unit: 'pack', category: 'produce', days: 4 },
+      { name: 'Chicken Breast', qty: 400, unit: 'g', category: 'protein', days: 3 },
+      { name: 'Greek Yogurt', qty: 1, unit: 'tub', category: 'dairy', days: 7 },
+      { name: 'Avocado', qty: 2, unit: 'pcs', category: 'produce', days: 4 },
+      { name: 'Firm Tofu', qty: 1, unit: 'block', category: 'protein', days: 5 },
     ];
 
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString();
+    }
+
+    function fmtMoney(currency, amount) {
+      return `${esc(currency || 'SGD')} ${(Number(amount) || 0).toFixed(2)}`;
+    }
+
     function switchTab(name) {
-      const colors = {
-        chat: 'bg-amber-300',
-        fridge: 'bg-emerald-300',
-        insights: 'bg-rose-300',
-        plan: 'bg-indigo-300',
-      };
-      ['chat', 'fridge', 'insights', 'plan'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== name);
+      ['chat', 'fridge', 'insights', 'plan'].forEach((t) => {
+        const view = document.getElementById(`view-${t}`);
         const btn = document.getElementById(`tab-${t}`);
-        btn.className = t === name
-          ? `eclectic-btn py-1.5 rounded-xl ${colors[t]} text-stone-900`
-          : 'eclectic-btn py-1.5 rounded-xl bg-white text-stone-700';
+        const active = t === name;
+        view.hidden = !active;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
       });
-      document.getElementById('chatFooter').classList.toggle('hidden', name !== 'chat');
       if (name !== 'chat') refreshDashboard();
+    }
+
+    function togglePantryForm() {
+      const form = document.getElementById('pantryAddForm');
+      form.hidden = !form.hidden;
+      if (!form.hidden) document.getElementById('pantryName').focus();
+    }
+
+    function scrollChatToBottom() {
+      const scroller = document.getElementById('chatScroll');
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+
+    function markThreadActive() {
+      document.getElementById('chatScroll').classList.add('has-messages');
+      document.getElementById('view-chat').classList.add('is-active-thread');
+    }
+
+    function clearPhoto() {
+      pendingImageB64 = null;
+      pendingImageMime = 'image/jpeg';
+      document.getElementById('photoInput').value = '';
+      document.getElementById('photoPreview').hidden = true;
+      document.getElementById('photoPreviewInfo').innerHTML = '';
     }
 
     function compressImage(file, maxEdge = 1024, quality = 0.78) {
@@ -315,7 +2394,11 @@
             const dataUrl = canvas.toDataURL('image/jpeg', quality);
             resolve({ dataUrl, mime: 'image/jpeg', kb: Math.round((dataUrl.length * 3) / 4 / 1024) });
           };
-          img.onerror = () => resolve({ dataUrl: reader.result, mime: file.type || 'image/jpeg', kb: Math.round(file.size / 1024) });
+          img.onerror = () => resolve({
+            dataUrl: reader.result,
+            mime: file.type || 'image/jpeg',
+            kb: Math.round(file.size / 1024),
+          });
           img.src = reader.result;
         };
         reader.readAsDataURL(file);
@@ -325,138 +2408,376 @@
     async function onPhotoSelected(ev) {
       const file = ev.target.files[0];
       if (!file) return;
-      const p = document.getElementById('photoPreview');
-      p.textContent = `⏳ Optimizing ${file.name} for fast vision...`;
-      p.classList.remove('hidden');
+      const preview = document.getElementById('photoPreview');
+      const info = document.getElementById('photoPreviewInfo');
+      info.textContent = `Optimizing ${file.name}...`;
+      preview.hidden = false;
       const compressed = await compressImage(file);
       pendingImageB64 = compressed.dataUrl;
       pendingImageMime = compressed.mime;
-      p.innerHTML = `<div class="flex items-center gap-2">
-        <img src="${compressed.dataUrl}" class="w-8 h-8 rounded-lg object-cover border border-stone-900" />
-        <span>📸 Ready (${compressed.kb} KB — optimized for fast Gemini 4 Neon vision!)</span>
-      </div>`;
+      info.innerHTML = `<img src="${compressed.dataUrl}" alt="Selected preview" /><span>Ready (${compressed.kb} KB) &mdash; add a note or press Send</span>`;
+      document.getElementById('chatInput').focus();
+    }
+
+    function freshnessPill(item) {
+      if (item.freshness === 'expired') {
+        return '<span class="fresh-pill fresh-pill--expired">Expired</span>';
+      }
+      if (item.freshness === 'expiring_soon') {
+        const label = item.days_left === 0 ? 'Today' : `${item.days_left}d left`;
+        return `<span class="fresh-pill fresh-pill--soon">${esc(label)}</span>`;
+      }
+      return `<span class="fresh-pill fresh-pill--fresh">${item.days_left !== null ? `${item.days_left}d left` : 'Fresh'}</span>`;
+    }
+
+    function renderTodayMealsHtml(meals, currency) {
+      if (!meals || !meals.length) {
+        return '<p class="muted-note">No meals logged today yet.</p>';
+      }
+      return meals.map((m) => `
+        <div class="meal-log-item">
+          <div style="min-width:0;">
+            <div class="meal-log-name">${m.source === 'cooked' ? '🍳' : '🛵'} ${esc(m.name)}</div>
+            <div class="meal-log-meta tabular">${fmtNum(m.calories)} kcal &middot; ${Math.round(m.protein_g || 0)}g P${m.estimated_cost ? ` &middot; ${fmtMoney(currency, m.estimated_cost)}` : ''}</div>
+          </div>
+          <button type="button" class="undo-link" onclick="undoMeal('${esc(m.id)}', this)">Undo</button>
+        </div>`).join('');
+    }
+
+    function renderStapleChips(limit = 6) {
+      return QUICK_STAPLES.slice(0, limit).map((s) => `
+        <button type="button" class="staple-chip"
+                onclick="addQuickPantryItem('${esc(s.name)}', ${s.qty}, '${esc(s.unit)}', '${esc(s.category)}', ${s.days}, this)">
+          + ${esc(s.name)}
+        </button>`).join('');
     }
 
     async function refreshDashboard() {
-      const res = await fetch('/api/dashboard');
-      const data = await res.json();
-      const d = data.daily;
-      const pct = Math.min(100, Math.round((d.consumed_kcal / Math.max(1, d.target_kcal)) * 100));
-      document.getElementById('kcalBadge').innerHTML = `
-        <div class="text-sm font-extrabold ${d.remaining_kcal < 0 ? 'text-rose-600' : 'text-emerald-800'}">${d.consumed_kcal} / ${d.target_kcal} kcal</div>
-        <div class="text-[11px] font-medium text-stone-600">Left: ${d.remaining_kcal} kcal · 💪 ${d.protein_g}/${d.protein_target_g}g</div>`;
-      document.getElementById('kcalBar').style.width = `${pct}%`;
+      let data;
+      try {
+        const res = await fetch('/api/dashboard');
+        if (!res.ok) return;
+        data = await res.json();
+      } catch {
+        return;
+      }
 
-      // Fridge & Pantry tab (with both Used & Remove buttons!)
+      const d = data.daily;
+      const ins = data.insights;
+      const fridge = data.fridge || [];
+      const plan = data.weekly_plan;
+      const target = Math.max(1, d.target_kcal || 1900);
+      const rawPct = Math.round(((d.consumed_kcal || 0) / target) * 100);
+      const barPct = Math.min(100, rawPct);
+      const isOver = d.remaining_kcal < 0;
+
+      // Top header meter
+      const headerKcal = document.getElementById('headerKcal');
+      headerKcal.textContent = `${fmtNum(d.consumed_kcal)} / ${fmtNum(d.target_kcal)} kcal`;
+      headerKcal.classList.toggle('is-over', isOver);
+      document.getElementById('headerProtein').textContent =
+        `${isOver ? `${fmtNum(Math.abs(d.remaining_kcal))} over` : `${fmtNum(d.remaining_kcal)} left`} · ${Math.round(d.protein_g)}/${d.protein_target_g}g P`;
+      document.getElementById('kcalBar').style.width = `${barPct}%`;
+
+      // Mobile compact KPI strip
+      document.getElementById('mobKcalLeft').textContent = isOver
+        ? `${fmtNum(Math.abs(d.remaining_kcal))} over`
+        : `${fmtNum(d.remaining_kcal)} kcal`;
+      document.getElementById('mobProtein').textContent = `${Math.round(d.protein_g)} / ${d.protein_target_g}g`;
+      document.getElementById('mobSpend').textContent = `${ins.currency} ${Math.round(ins.total_spend)} / ${Math.round(ins.weekly_budget)}`;
+
+      // Tab count badge
+      const tabBadge = document.getElementById('pantryTabCount');
+      tabBadge.textContent = String(fridge.length);
+      tabBadge.hidden = fridge.length === 0;
+
+      // Dynamic top context bar in Chat
+      const ctxBar = document.getElementById('chatContextBar');
+      const urgent = fridge.find((i) => i.freshness === 'expired' || i.freshness === 'expiring_soon');
+      if (urgent) {
+        const when = urgent.freshness === 'expired'
+          ? 'expired'
+          : urgent.days_left === 0
+          ? 'expires today'
+          : `${urgent.days_left}d left`;
+        ctxBar.innerHTML = `
+          <span class="chat-context-text">
+            <span class="chat-context-dot is-warn" aria-hidden="true"></span>
+            <span>Use soon: ${esc(urgent.name)} (${esc(when)})</span>
+          </span>
+          <button type="button" class="btn-link" onclick="sendQuick('What quick meal can I cook using my ${esc(urgent.name)} before it expires?')">Cook idea &rarr;</button>`;
+      } else if (fridge.length) {
+        ctxBar.innerHTML = `
+          <span class="chat-context-text">
+            <span class="chat-context-dot" aria-hidden="true"></span>
+            <span>${fridge.length} pantry item${fridge.length === 1 ? '' : 's'} tracked &middot; ${fmtMoney(ins.currency, Math.max(0, ins.budget_remaining))} left this week</span>
+          </span>
+          <button type="button" class="btn-link" onclick="sendQuick('What can I cook with what is in my pantry right now?')">Cook ideas &rarr;</button>`;
+      } else {
+        ctxBar.innerHTML = `
+          <span class="chat-context-text">
+            <span class="chat-context-dot" aria-hidden="true"></span>
+            <span>${fmtNum(Math.max(0, d.remaining_kcal))} kcal left today &middot; ${fmtMoney(ins.currency, ins.weekly_budget)} weekly budget</span>
+          </span>
+          <button type="button" class="btn-link" onclick="switchTab('fridge')">Stock pantry &rarr;</button>`;
+      }
+
+      // Desktop sidebar: Today's Fuel
+      document.getElementById('railDate').textContent = d.date_key || '';
+      const arc = document.getElementById('ringArc');
+      arc.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - barPct / 100));
+      arc.style.stroke = isOver ? '#A83A5B' : barPct > 85 ? '#DC5836' : '#3B834D';
+      document.getElementById('ringPct').textContent = `${rawPct}%`;
+      document.getElementById('railKcal').textContent = `${fmtNum(d.consumed_kcal)} kcal`;
+      document.getElementById('railKcalTarget').textContent = `of ${fmtNum(d.target_kcal)} daily target`;
+      const leftEl = document.getElementById('railKcalLeft');
+      leftEl.textContent = isOver
+        ? `${fmtNum(Math.abs(d.remaining_kcal))} kcal over`
+        : `${fmtNum(d.remaining_kcal)} kcal left`;
+      leftEl.classList.toggle('is-over', isOver);
+
+      const pTarget = Math.max(1, d.protein_target_g || 120);
+      document.getElementById('macroProtein').textContent = `${Math.round(d.protein_g)}/${pTarget}g`;
+      document.getElementById('barProtein').style.width = `${Math.min(100, (d.protein_g / pTarget) * 100)}%`;
+      document.getElementById('macroCarbs').textContent = `${Math.round(d.carbs_g)}g`;
+      document.getElementById('barCarbs').style.width = `${Math.min(100, (d.carbs_g / 180) * 100)}%`;
+      document.getElementById('macroFat').textContent = `${Math.round(d.fat_g)}g`;
+      document.getElementById('barFat').style.width = `${Math.min(100, (d.fat_g / 65) * 100)}%`;
+      document.getElementById('railMeals').innerHTML = renderTodayMealsHtml(d.meals, ins.currency);
+
+      // Desktop sidebar: Pantry Pulse
+      document.getElementById('railPantryBadge').textContent = String(fridge.length);
+      const railPantry = document.getElementById('railPantryList');
+      railPantry.innerHTML = fridge.length
+        ? fridge.slice(0, 6).map((i) => `
+            <div class="inline-pantry-row">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                ${CATEGORY_EMOJI[i.category] || '🧺'} <strong>${esc(i.name)}</strong>
+                <span class="muted-note">(${esc(i.quantity)} ${esc(i.unit)})</span>
+              </span>
+              ${freshnessPill(i)}
+            </div>`).join('') + (fridge.length > 6
+              ? `<button type="button" class="btn-link" style="align-self:flex-start;" onclick="switchTab('fridge')">+${fridge.length - 6} more items</button>`
+              : '')
+        : `<p class="muted-note">Tap to stock staples quickly:</p>
+           <div class="chip-wrap" style="margin-top:4px;">${renderStapleChips(6)}</div>`;
+
+      // Desktop sidebar: This Week
+      const budgetPct = Math.min(100, Math.round((ins.total_spend / Math.max(1, ins.weekly_budget)) * 100));
+      document.getElementById('railWeekBody').innerHTML = `
+        <div class="rail-mini-grid">
+          <div class="rail-mini-tile rail-mini-tile--cooked">
+            <div class="rail-mini-label">🍳 Cooked (${ins.cooked.meal_count})</div>
+            <div class="rail-mini-val">${fmtMoney(ins.currency, ins.cooked.total_cost)}</div>
+            <div class="rail-mini-sub">${ins.cooked.total_effort_mins}m effort</div>
+          </div>
+          <div class="rail-mini-tile rail-mini-tile--ordered">
+            <div class="rail-mini-label">🛵 Ordered (${ins.ordered.meal_count})</div>
+            <div class="rail-mini-val">${fmtMoney(ins.currency, ins.ordered.total_cost)}</div>
+            <div class="rail-mini-sub">${ins.ordered.total_effort_mins}m wait</div>
+          </div>
+        </div>
+        <div class="budget-row">
+          <span>Weekly budget</span>
+          <span>${fmtMoney(ins.currency, ins.total_spend)} / ${Math.round(ins.weekly_budget)}</span>
+        </div>
+        <div class="meter-track" aria-hidden="true">
+          <div class="meter-fill" style="width:${budgetPct}%"></div>
+        </div>
+        <div class="plan-foot">
+          <span>${plan && plan.slots.length ? `Menu: <strong>${plan.slots.length} meals</strong> planned` : 'Weekly menu not set'}</span>
+          <button type="button" class="btn-link" onclick="${plan && plan.slots.length ? "switchTab('plan')" : "switchTab('chat'); sendQuick('Create and save a 7-day meal plan balancing cooking and ordering using my fridge items')"}">
+            ${plan && plan.slots.length ? 'Open →' : 'Create →'}
+          </button>
+        </div>`;
+
+      // Pantry tab
       const fridgeEl = document.getElementById('fridgeList');
-      fridgeEl.innerHTML = data.fridge.length
-        ? data.fridge.map(i => {
-            const emoji = CATEGORY_EMOJI[i.category] || '🧺';
-            const badge = i.freshness === 'expired'
-              ? '<span class="text-[11px] font-bold bg-rose-200 text-rose-900 px-2 py-0.5 rounded-full border border-stone-900">⚠️ Expired</span>'
-              : i.freshness === 'expiring_soon'
-              ? `<span class="text-[11px] font-bold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full border border-stone-900">🔥 ${i.days_left}d left</span>`
-              : `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full border border-stone-900">✨ ${i.days_left !== null ? i.days_left + 'd left' : 'Fresh'}</span>`;
-            return `
-              <div id="fridge-card-${i.id}" class="fridge-magnet rounded-2xl p-3.5 pt-4 flex flex-col justify-between gap-3">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-2xl">${emoji}</span>
-                    <div>
-                      <div class="font-bold text-sm text-stone-900 leading-tight">${i.name}</div>
-                      <div class="text-xs text-stone-600">${i.quantity} ${i.unit} · ${i.category}</div>
-                    </div>
+      fridgeEl.innerHTML = fridge.length
+        ? fridge.map((i) => `
+            <div id="fridge-card-${esc(i.id)}" class="fridge-card">
+              <div class="fridge-card-top">
+                <div class="fridge-card-meta">
+                  <span class="fridge-emoji" aria-hidden="true">${CATEGORY_EMOJI[i.category] || '🧺'}</span>
+                  <div style="min-width:0;">
+                    <div class="fridge-name">${esc(i.name)}</div>
+                    <div class="fridge-qty tabular">${esc(i.quantity)} ${esc(i.unit)} &middot; ${esc(i.category)}</div>
                   </div>
-                  ${badge}
                 </div>
-                <div class="flex items-center justify-end gap-2 pt-1 border-t border-dashed border-stone-300">
-                  <button onclick="markConsumed('${i.id}')"
-                          class="eclectic-btn text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-950">
-                    ✓ Used
-                  </button>
-                  <button onclick="removeFridgeItem('${i.id}')"
-                          class="eclectic-btn text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900"
-                          title="Permanently remove from pantry">
-                    🗑️ Remove
-                  </button>
-                </div>
-              </div>`;
-          }).join('')
-        : `<div class="col-span-full eclectic-card rounded-3xl p-6 text-center space-y-2">
-             <div class="text-4xl">🧊✨</div>
-             <div class="font-display font-bold text-base">Your pantry is squeaky clean!</div>
-             <p class="text-xs text-stone-600">Snap a grocery receipt or tell Chef Dumpling what you bought.</p>
+                ${freshnessPill(i)}
+              </div>
+              <div class="fridge-actions">
+                <button type="button" class="btn-tactile btn-matcha mini-btn" onclick="markConsumed('${esc(i.id)}')">&#10003; Used</button>
+                <button type="button" class="btn-tactile btn-berry mini-btn" onclick="removeFridgeItem('${esc(i.id)}')" title="Remove item permanently">Remove</button>
+              </div>
+            </div>`).join('')
+        : `<div class="empty-card">
+             <div style="font-size:28px;" aria-hidden="true">🧊</div>
+             <h3 class="empty-title">Your pantry is empty</h3>
+             <p class="empty-copy">Tap common staples to add them right away, use the form above, or upload a fridge photo in Chat.</p>
+             <div class="staple-row">${renderStapleChips(6)}</div>
            </div>`;
 
       // Insights tab
-      const ins = data.insights;
+      document.getElementById('insightsRange').textContent = `${ins.start_date} to ${ins.end_date} · Spend, kitchen effort, and calories`;
+      const totalCount = Math.max(0, (ins.cooked.meal_count || 0) + (ins.ordered.meal_count || 0));
+      const cookedShare = totalCount ? Math.round((ins.cooked.meal_count / totalCount) * 100) : 50;
+      const orderedShare = totalCount ? 100 - cookedShare : 50;
       document.getElementById('insightsContainer').innerHTML = `
-        <div class="grid grid-cols-2 gap-3.5">
-          <div class="eclectic-card rounded-3xl p-4 bg-emerald-50/95">
-            <div class="text-xs font-extrabold text-emerald-900 uppercase tracking-wide">🍳 Cooked (${ins.cooked.meal_count})</div>
-            <div class="font-display mt-1 text-2xl font-extrabold text-stone-900">${ins.currency} ${ins.cooked.total_cost.toFixed(2)}</div>
-            <div class="text-xs font-medium text-stone-700">Avg ${ins.currency} ${ins.cooked.avg_cost_per_meal.toFixed(2)} / meal</div>
-            <div class="mt-2 text-xs font-semibold text-emerald-900 bg-white/80 inline-block px-2 py-0.5 rounded-lg border border-stone-900">⏱️ ${ins.cooked.total_effort_mins}m (${ins.cooked.avg_effort_mins}m avg)</div>
+        <div class="split-grid tabular">
+          <div class="metric-card metric-card--cooked">
+            <div class="metric-eyebrow">🍳 Cooked (${ins.cooked.meal_count})</div>
+            <div class="metric-big">${fmtMoney(ins.currency, ins.cooked.total_cost)}</div>
+            <div class="metric-sub">Avg ${fmtMoney(ins.currency, ins.cooked.avg_cost_per_meal)} / meal</div>
+            <span class="metric-tag">${ins.cooked.total_effort_mins}m total (${ins.cooked.avg_effort_mins}m avg)</span>
           </div>
-          <div class="eclectic-card rounded-3xl p-4 bg-rose-50/95">
-            <div class="text-xs font-extrabold text-rose-900 uppercase tracking-wide">🛵 Ordered (${ins.ordered.meal_count})</div>
-            <div class="font-display mt-1 text-2xl font-extrabold text-stone-900">${ins.currency} ${ins.ordered.total_cost.toFixed(2)}</div>
-            <div class="text-xs font-medium text-stone-700">Avg ${ins.currency} ${ins.ordered.avg_cost_per_meal.toFixed(2)} / meal</div>
-            <div class="mt-2 text-xs font-semibold text-rose-900 bg-white/80 inline-block px-2 py-0.5 rounded-lg border border-stone-900">⏱️ ${ins.ordered.total_effort_mins}m (${ins.ordered.avg_effort_mins}m avg)</div>
+          <div class="metric-card metric-card--ordered">
+            <div class="metric-eyebrow">🛵 Ordered (${ins.ordered.meal_count})</div>
+            <div class="metric-big">${fmtMoney(ins.currency, ins.ordered.total_cost)}</div>
+            <div class="metric-sub">Avg ${fmtMoney(ins.currency, ins.ordered.avg_cost_per_meal)} / meal</div>
+            <span class="metric-tag">${ins.ordered.total_effort_mins}m total (${ins.ordered.avg_effort_mins}m avg)</span>
           </div>
         </div>
-        <div class="eclectic-card rounded-3xl p-4 text-xs space-y-2 text-stone-800 bg-amber-50/95">
-          <div class="font-display font-bold text-sm text-stone-900">✨ The Tradeoff Receipt</div>
-          <div>💸 <strong>Total Spend:</strong> ${ins.currency} ${ins.total_spend.toFixed(2)} / ${ins.weekly_budget.toFixed(0)} budget (${ins.budget_remaining >= 0 ? ins.currency + ' ' + ins.budget_remaining.toFixed(2) + ' left' : 'over budget'})</div>
-          <div>🔥 <strong>Avg Daily Calories:</strong> ${ins.avg_daily_kcal} kcal vs ${ins.target_daily_kcal} kcal target</div>
-          <div>⏳ <strong>Time Bought by Ordering:</strong> ~${ins.effort_saved_by_ordering_mins} mins saved${ins.cost_per_hour_saved ? ` (~${ins.currency} ${ins.cost_per_hour_saved}/hr)` : ''}</div>
+        <div class="section-card tabular">
+          <div class="section-head">
+            <h3 class="section-title" style="font-size:15px;">Meal Split</h3>
+            <span class="muted-note">${totalCount ? `${cookedShare}% cooked · ${orderedShare}% ordered` : 'Log meals to track ratio'}</span>
+          </div>
+          <div class="ratio-bar" role="img" aria-label="Cooked versus ordered meal ratio">
+            <div class="ratio-cooked" style="width:${totalCount ? cookedShare : 0}%"></div>
+            <div class="ratio-ordered" style="width:${totalCount ? orderedShare : 0}%"></div>
+          </div>
+          <div class="receipt-list" style="margin-top:12px;">
+            <div class="receipt-row">
+              <span class="receipt-label">Total weekly spend</span>
+              <span class="receipt-val">${fmtMoney(ins.currency, ins.total_spend)} / ${Math.round(ins.weekly_budget)} (${ins.budget_remaining >= 0 ? `${fmtMoney(ins.currency, ins.budget_remaining)} left` : 'over budget'})</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-label">Avg daily calories</span>
+              <span class="receipt-val">${fmtNum(ins.avg_daily_kcal)} vs ${fmtNum(ins.target_daily_kcal)} kcal target</span>
+            </div>
+            <div class="receipt-row">
+              <span class="receipt-label">Time saved by ordering</span>
+              <span class="receipt-val">~${ins.effort_saved_by_ordering_mins} mins${ins.cost_per_hour_saved ? ` (~${fmtMoney(ins.currency, ins.cost_per_hour_saved)}/hr)` : ''}</span>
+            </div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-head" style="margin-bottom:8px;">
+            <h3 class="section-title" style="font-size:15px;">Today’s Logged Meals</h3>
+            <span class="muted-note tabular">${(d.meals || []).length} logged</span>
+          </div>
+          <div class="meal-log-list" style="margin-top:0;padding-top:0;border-top:none;">
+            ${renderTodayMealsHtml(d.meals, ins.currency)}
+          </div>
         </div>`;
 
       // Weekly Plan tab
       const planEl = document.getElementById('planContainer');
-      if (data.weekly_plan && data.weekly_plan.slots.length) {
-        const p = data.weekly_plan;
-        planEl.innerHTML = `
-          <div class="eclectic-card rounded-2xl p-3 text-xs font-semibold text-stone-800 flex justify-between bg-amber-100/90">
-            <span>🍳 Cooked: ${p.cooked_count} · 🛵 Ordered: ${p.ordered_count}</span>
-            <span>💸 ${ins.currency} ${p.total_estimated_cost} · ⏱️ ${p.total_effort_mins}m</span>
-          </div>` + p.slots.map(s => `
-          <div class="eclectic-card rounded-2xl p-3.5 flex justify-between items-center text-xs">
-            <div>
-              <div class="font-extrabold text-stone-900">${s.day} · ${s.meal_slot}</div>
-              <div class="text-stone-700 font-medium mt-0.5">${s.title}</div>
+      if (plan && plan.slots && plan.slots.length) {
+        const grouped = new Map();
+        for (const slot of plan.slots) {
+          const key = slot.day || 'Day';
+          if (!grouped.has(key)) grouped.set(key, []);
+          grouped.get(key).push(slot);
+        }
+        let html = `
+          <div class="plan-summary tabular">
+            <span>🍳 Cooked: ${plan.cooked_count} &middot; 🛵 Ordered: ${plan.ordered_count}</span>
+            <span>${fmtMoney(ins.currency, plan.total_estimated_cost)} &middot; ${plan.total_effort_mins}m</span>
+          </div>
+          <div class="plan-days">`;
+        for (const [day, slots] of grouped.entries()) {
+          html += `<div class="day-card">
+            <div class="day-heading">${esc(day)}</div>
+            ${slots.map((s) => `
+              <div class="slot-row">
+                <div style="min-width:0;">
+                  <div class="slot-name">${esc(s.meal_slot)}</div>
+                  <div class="slot-title">${esc(s.title)}</div>
+                </div>
+                <span class="stat-pill tabular ${s.source === 'cooked' ? 'stat-pill--matcha' : 'stat-pill--berry'}" style="flex-shrink:0;">
+                  ${s.source === 'cooked' ? '🍳' : '🛵'} ${fmtNum(s.estimated_kcal)}
+                </span>
+              </div>`).join('')}
+          </div>`;
+        }
+        html += '</div>';
+        if (plan.grocery_list && plan.grocery_list.length) {
+          html += `<div class="section-card">
+            <h3 class="section-title" style="font-size:15px;">Grocery List</h3>
+            <div class="chip-wrap">
+              ${plan.grocery_list.map((g) => `<span class="stat-pill ${g.already_in_fridge ? 'stat-pill--matcha' : ''}">${esc(g.name)} (${esc(g.quantity)})</span>`).join('')}
             </div>
-            <span class="px-2.5 py-1 rounded-full font-bold border border-stone-900 ${s.source === 'cooked' ? 'bg-emerald-200 text-emerald-950' : 'bg-rose-200 text-rose-950'}">
-              ${s.source === 'cooked' ? '🍳' : '🛵'} ${s.estimated_kcal} kcal
-            </span>
-          </div>`).join('');
+          </div>`;
+        }
+        planEl.innerHTML = html;
       } else {
-        planEl.innerHTML = `<div class="eclectic-card rounded-3xl p-6 text-center space-y-2">
-          <div class="text-4xl">🗓️🥗</div>
-          <div class="font-display font-bold text-base">No menu planned for this week yet</div>
-          <p class="text-xs text-stone-600">Tap <strong>Generate Plan</strong> above and Chef Dumpling will build a 7-day cook + order lineup.</p>
+        planEl.innerHTML = `<div class="empty-card">
+          <div style="font-size:28px;" aria-hidden="true">🗓️</div>
+          <h3 class="empty-title">No menu planned for this week yet</h3>
+          <p class="empty-copy">Pick a style below and Chef Dumpling will map out 7 balanced days using what’s already in your pantry.</p>
+          <div class="staple-row">
+            <button type="button" class="staple-chip" onclick="switchTab('chat'); sendQuick('Create and save a balanced 7-day meal plan (5 cooked, 2 ordered) using my fridge items')">5 cook / 2 order</button>
+            <button type="button" class="staple-chip" onclick="switchTab('chat'); sendQuick('Create and save a high-protein 7-day meal plan under my weekly budget')">High-protein week</button>
+            <button type="button" class="staple-chip" onclick="switchTab('chat'); sendQuick('Create and save a quick 20-minute weeknight 7-day meal plan')">Quick 20-min meals</button>
+          </div>
         </div>`;
       }
     }
 
     async function undoMeal(mealId, btn) {
-      const res = await fetch(`/api/actions/meals/${mealId}`, { method: 'DELETE' });
+      btn.disabled = true;
+      const res = await fetch(`/api/actions/meals/${encodeURIComponent(mealId)}`, { method: 'DELETE' });
       if (res.ok) {
         btn.textContent = 'Undone ✓';
-        btn.disabled = true;
         refreshDashboard();
+      } else {
+        btn.disabled = false;
       }
     }
 
     async function markConsumed(itemId) {
       const card = document.getElementById(`fridge-card-${itemId}`);
-      if (card) card.style.opacity = '0.4';
-      await fetch(`/api/actions/fridge/${itemId}`, {
+      if (card) card.style.opacity = '0.45';
+      await fetch(`/api/actions/fridge/${encodeURIComponent(itemId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'consumed' }),
       });
       refreshDashboard();
+    }
+
+    async function addQuickPantryItem(name, quantity, unit, category, shelf_life_days, btn) {
+      if (btn) btn.disabled = true;
+      const res = await fetch('/api/actions/fridge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, quantity, unit, category, shelf_life_days }),
+      });
+      if (res.ok) {
+        refreshDashboard();
+      } else if (btn) {
+        btn.disabled = false;
+      }
+    }
+
+    async function addPantryItemInline(e) {
+      e.preventDefault();
+      const input = document.getElementById('railPantryInput');
+      const name = input.value.trim();
+      if (!name) return;
+      input.disabled = true;
+      const res = await fetch('/api/actions/fridge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, quantity: 1, unit: 'pcs', category: 'other', shelf_life_days: 7 }),
+      });
+      input.disabled = false;
+      if (res.ok) {
+        input.value = '';
+        refreshDashboard();
+      }
     }
 
     async function addPantryItemDirect(e) {
@@ -480,48 +2801,58 @@
     async function removeFridgeItem(itemId) {
       const card = document.getElementById(`fridge-card-${itemId}`);
       if (card) {
-        card.style.transition = 'transform 0.18s ease, opacity 0.18s ease';
-        card.style.transform = 'scale(0.92)';
+        card.style.transform = 'scale(0.95)';
         card.style.opacity = '0';
       }
-      await fetch(`/api/actions/fridge/${itemId}`, { method: 'DELETE' });
-      setTimeout(refreshDashboard, 160);
+      await fetch(`/api/actions/fridge/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+      setTimeout(refreshDashboard, 150);
     }
-
-    const cardDraftStore = {};
-    let draftSeq = 0;
 
     function renderMarkdown(md) {
       if (!md) return '';
-      const esc = md
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      const lines = esc.split('\n');
+      const lines = esc(md).split('\n');
       let html = '';
-      let inList = false;
+      let listTag = null;
+      const closeList = () => {
+        if (listTag) {
+          html += `</${listTag}>`;
+          listTag = null;
+        }
+      };
+      const fmt = (s) => s
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
+
       for (const rawLine of lines) {
         const line = rawLine.trim();
         if (!line) {
-          if (inList) { html += '</ul>'; inList = false; }
+          closeList();
           continue;
         }
-        const fmt = (s) => s
-          .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-stone-950">$1</strong>')
-          .replace(/\*(.+?)\*/g, '<em>$1</em>')
-          .replace(/`([^`]+)`/g, '<code class="bg-amber-100 px-1 py-0.5 rounded text-xs font-mono">$1</code>');
         if (/^#{1,3}\s+/.test(line)) {
-          if (inList) { html += '</ul>'; inList = false; }
-          html += `<div class="font-display font-bold text-base text-stone-900 mt-2 mb-1">${fmt(line.replace(/^#{1,3}\s+/, ''))}</div>`;
+          closeList();
+          html += `<div class="md-heading">${fmt(line.replace(/^#{1,3}\s+/, ''))}</div>`;
         } else if (/^[-*•]\s+/.test(line)) {
-          if (!inList) { html += '<ul class="space-y-1 my-1.5 pl-4 list-disc marker:text-orange-500">'; inList = true; }
-          html += `<li class="text-sm text-stone-800 leading-snug">${fmt(line.replace(/^[-*•]\s+/, ''))}</li>`;
+          if (listTag !== 'ul') {
+            closeList();
+            html += '<ul class="md-list">';
+            listTag = 'ul';
+          }
+          html += `<li>${fmt(line.replace(/^[-*•]\s+/, ''))}</li>`;
+        } else if (/^\d+\.\s+/.test(line)) {
+          if (listTag !== 'ol') {
+            closeList();
+            html += '<ol class="md-list">';
+            listTag = 'ol';
+          }
+          html += `<li>${fmt(line.replace(/^\d+\.\s+/, ''))}</li>`;
         } else {
-          if (inList) { html += '</ul>'; inList = false; }
-          html += `<p class="text-sm text-stone-800 leading-relaxed mb-1.5">${fmt(line)}</p>`;
+          closeList();
+          html += `<p class="md-p">${fmt(line)}</p>`;
         }
       }
-      if (inList) html += '</ul>';
+      closeList();
       return html;
     }
 
@@ -530,19 +2861,23 @@
       if (!draft) return;
       btn.disabled = true;
       btn.textContent = 'Saving...';
-      const res = await fetch('/api/actions/meals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
-      });
-      if (res.ok) {
-        btn.textContent = '✅ Logged!';
-        btn.className = 'eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 text-emerald-950';
-        refreshDashboard();
-      } else {
-        btn.disabled = false;
-        btn.textContent = 'Retry Save';
+      try {
+        const res = await fetch('/api/actions/meals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(draft),
+        });
+        if (res.ok) {
+          btn.textContent = 'Logged ✓';
+          btn.className = 'btn-tactile btn-matcha mini-btn';
+          refreshDashboard();
+          return;
+        }
+      } catch {
+        // handled below
       }
+      btn.disabled = false;
+      btn.textContent = 'Retry Save';
     }
 
     async function confirmFridgeDraft(draftKey, btn) {
@@ -550,19 +2885,23 @@
       if (!items) return;
       btn.disabled = true;
       btn.textContent = 'Saving...';
-      const res = await fetch('/api/actions/fridge/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
-      });
-      if (res.ok) {
-        btn.textContent = '✅ Saved to Pantry!';
-        btn.className = 'eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 text-emerald-950';
-        refreshDashboard();
-      } else {
-        btn.disabled = false;
-        btn.textContent = 'Retry Save';
+      try {
+        const res = await fetch('/api/actions/fridge/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        if (res.ok) {
+          btn.textContent = 'Saved ✓';
+          btn.className = 'btn-tactile btn-matcha mini-btn';
+          refreshDashboard();
+          return;
+        }
+      } catch {
+        // handled below
       }
+      btn.disabled = false;
+      btn.textContent = 'Retry Save';
     }
 
     function renderCard(card) {
@@ -571,24 +2910,22 @@
         const key = `meal_${++draftSeq}`;
         cardDraftStore[key] = d;
         const actionBtn = d.saved && d.id
-          ? `<button onclick="undoMeal('${d.id}', this)" class="text-xs text-rose-700 font-bold underline">Undo</button>`
-          : `<button onclick="confirmMealDraft('${key}', this)" class="eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 hover:bg-emerald-400 text-stone-900">✅ Confirm &amp; Save</button>`;
-        return `<div class="mt-3 bg-gradient-to-br from-emerald-50 to-amber-50 border-2 border-stone-900 rounded-2xl p-3.5 shadow-[3px_3px_0px_#1F1A17]">
-          <div class="flex justify-between items-start gap-2">
+          ? `<button type="button" class="undo-link" onclick="undoMeal('${esc(d.id)}', this)">Undo</button>`
+          : `<button type="button" class="btn-tactile btn-matcha mini-btn" onclick="confirmMealDraft('${key}', this)">Confirm &amp; Save</button>`;
+        return `<div class="agent-card agent-card--meal tabular">
+          <div class="agent-card-head">
             <div>
-              <div class="text-[11px] font-extrabold uppercase tracking-wide ${d.saved ? 'text-emerald-800' : 'text-amber-800'}">
-                ${d.saved ? '✅ Auto-Saved Meal' : '👀 Review Photo Estimate'}
-              </div>
-              <div class="font-display font-bold text-base text-stone-900 mt-0.5">${d.name || 'Meal'}</div>
+              <div class="agent-card-eyebrow ${d.saved ? '' : 'is-pending'}">${d.saved ? 'Auto-saved meal' : 'Review photo estimate'}</div>
+              <div class="agent-card-title">${esc(d.name || 'Meal')}</div>
             </div>
             ${actionBtn}
           </div>
-          <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
-            <span class="px-2.5 py-1 rounded-full bg-white border border-stone-900">🔥 ${d.calories} kcal</span>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-100 border border-stone-900">💪 ${d.protein_g || 0}g P</span>
-            <span class="px-2.5 py-1 rounded-full bg-amber-100 border border-stone-900">🌾 ${d.carbs_g || 0}g C</span>
-            <span class="px-2.5 py-1 rounded-full bg-rose-100 border border-stone-900">🥑 ${d.fat_g || 0}g F</span>
-            <span class="px-2.5 py-1 rounded-full bg-indigo-100 border border-stone-900">${d.source === 'cooked' ? '🍳 Cooked' : '🛵 Ordered'} · 💸 ${d.estimated_cost || 0} · ⏱️ ${d.effort_mins || 5}m</span>
+          <div class="chip-wrap">
+            <span class="stat-pill">🔥 ${fmtNum(d.calories)} kcal</span>
+            <span class="stat-pill stat-pill--matcha">${Math.round(d.protein_g || 0)}g P</span>
+            <span class="stat-pill stat-pill--amber">${Math.round(d.carbs_g || 0)}g C</span>
+            <span class="stat-pill stat-pill--berry">${Math.round(d.fat_g || 0)}g F</span>
+            <span class="stat-pill stat-pill--slate">${d.source === 'cooked' ? '🍳 Cooked' : '🛵 Ordered'} &middot; ${esc(d.estimated_cost || 0)} &middot; ${esc(d.effort_mins || 5)}m</span>
           </div>
         </div>`;
       }
@@ -597,134 +2934,170 @@
         const key = `fridge_${++draftSeq}`;
         cardDraftStore[key] = items;
         const headerBtn = d.saved === false
-          ? `<button onclick="confirmFridgeDraft('${key}', this)" class="eclectic-btn text-xs font-bold px-3 py-1 rounded-xl bg-emerald-300 hover:bg-emerald-400 text-stone-900">✅ Save All (${items.length})</button>`
-          : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 border border-stone-900">🧊 ${items.length} items</span>`;
-        return `<div class="mt-3 bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-stone-900 rounded-2xl p-3.5 shadow-[3px_3px_0px_#1F1A17]">
-          <div class="flex justify-between items-center gap-2 mb-2">
-            <div class="font-display font-bold text-sm text-stone-900">${d.saved === false ? '📸 Spotted in Your Pantry' : '🧊 Updated Pantry'}</div>
+          ? `<button type="button" class="btn-tactile btn-matcha mini-btn" onclick="confirmFridgeDraft('${key}', this)">Save All (${items.length})</button>`
+          : `<span class="stat-pill stat-pill--matcha">${items.length} items</span>`;
+        return `<div class="agent-card agent-card--fridge">
+          <div class="agent-card-head">
+            <div class="agent-card-title" style="font-size:14px;">${d.saved === false ? 'Spotted in your pantry' : 'Updated pantry'}</div>
             ${headerBtn}
           </div>
-          <div class="flex flex-wrap gap-1.5">
-            ${items.map(i => `<span class="text-xs font-semibold bg-white border border-stone-900 rounded-xl px-2.5 py-1">
-              ${CATEGORY_EMOJI[i.category] || '🧺'} ${i.name} <span class="text-stone-500">(${i.quantity} ${i.unit})</span>
-            </span>`).join('')}
+          <div class="chip-wrap">
+            ${items.map((i) => `<span class="stat-pill">${CATEGORY_EMOJI[i.category] || '🧺'} ${esc(i.name)} <span class="muted-note">(${esc(i.quantity)} ${esc(i.unit)})</span></span>`).join('')}
           </div>
         </div>`;
       }
       if (card.type === 'DailyBudgetBar') {
         const pct = Math.min(100, Math.round(((d.consumed_kcal || 0) / Math.max(1, d.target_kcal || 1900)) * 100));
-        return `<div class="mt-3 bg-amber-50 border-2 border-stone-900 rounded-2xl p-3 shadow-[3px_3px_0px_#1F1A17] text-xs">
-          <div class="flex justify-between font-bold text-stone-900">
-            <span>🔥 Today: ${d.consumed_kcal} / ${d.target_kcal} kcal</span>
-            <span>Left: ${d.remaining_kcal} kcal</span>
+        return `<div class="agent-card agent-card--budget tabular">
+          <div class="agent-card-head" style="font-weight:800;">
+            <span>Today: ${fmtNum(d.consumed_kcal)} / ${fmtNum(d.target_kcal)} kcal</span>
+            <span>${fmtNum(d.remaining_kcal)} left</span>
           </div>
-          <div class="mt-1.5 h-2.5 w-full bg-white border border-stone-900 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-emerald-400 to-orange-400" style="width:${pct}%"></div>
-          </div>
+          <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div>
         </div>`;
       }
       if (card.type === 'WeeklyInsightsCard') {
-        return `<div class="mt-3 bg-gradient-to-br from-amber-50 to-rose-50 border-2 border-stone-900 rounded-2xl p-3.5 text-xs space-y-2 shadow-[3px_3px_0px_#1F1A17]">
-          <div class="font-display font-bold text-sm text-stone-900">📊 Weekly Insights (${d.start_date} → ${d.end_date})</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="bg-emerald-100/80 border border-stone-900 rounded-xl p-2">
-              <div class="font-extrabold text-emerald-950">🍳 Cooked (${d.cooked.meal_count})</div>
-              <div class="font-bold">${d.currency} ${d.cooked.total_cost} · ${d.cooked.total_effort_mins}m</div>
+        return `<div class="agent-card agent-card--insights tabular">
+          <div class="agent-card-title" style="font-size:14px;">Weekly Insights (${esc(d.start_date)} &rarr; ${esc(d.end_date)})</div>
+          <div class="rail-mini-grid" style="margin-top:8px;">
+            <div class="rail-mini-tile rail-mini-tile--cooked">
+              <div class="rail-mini-label">🍳 Cooked (${d.cooked.meal_count})</div>
+              <div class="rail-mini-val">${fmtMoney(d.currency, d.cooked.total_cost)}</div>
+              <div class="rail-mini-sub">${d.cooked.total_effort_mins}m</div>
             </div>
-            <div class="bg-rose-100/80 border border-stone-900 rounded-xl p-2">
-              <div class="font-extrabold text-rose-950">🛵 Ordered (${d.ordered.meal_count})</div>
-              <div class="font-bold">${d.currency} ${d.ordered.total_cost} · ${d.ordered.total_effort_mins}m</div>
+            <div class="rail-mini-tile rail-mini-tile--ordered">
+              <div class="rail-mini-label">🛵 Ordered (${d.ordered.meal_count})</div>
+              <div class="rail-mini-val">${fmtMoney(d.currency, d.ordered.total_cost)}</div>
+              <div class="rail-mini-sub">${d.ordered.total_effort_mins}m</div>
             </div>
           </div>
         </div>`;
       }
       if (card.type === 'WeeklyPlanCard') {
         const slots = d.slots || [];
-        return `<div class="mt-3 bg-indigo-50/90 border-2 border-stone-900 rounded-2xl p-3.5 text-xs space-y-1.5 shadow-[3px_3px_0px_#1F1A17]">
-          <div class="flex justify-between font-bold text-stone-900">
-            <span class="font-display text-sm">🗓️ Weekly Plan (${slots.length} meals)</span>
-            <span>🍳 ${d.cooked_count} · 🛵 ${d.ordered_count}</span>
+        return `<div class="agent-card agent-card--plan tabular">
+          <div class="agent-card-head" style="align-items:center;">
+            <span class="agent-card-title" style="font-size:14px;">Weekly Plan (${slots.length} meals)</span>
+            <span style="font-weight:800;">🍳 ${d.cooked_count} &middot; 🛵 ${d.ordered_count}</span>
           </div>
-          <div class="text-stone-700">Est. spend: <strong>${d.total_estimated_cost}</strong> · Effort: <strong>${d.total_effort_mins}m</strong> ${d.saved ? '· ✅ Saved' : '· Draft'}</div>
+          <div class="muted-note" style="margin-top:4px;color:var(--ink-2);">
+            Est. spend: <strong>${esc(d.total_estimated_cost)}</strong> &middot; Effort: <strong>${esc(d.total_effort_mins)}m</strong> &middot; ${d.saved ? 'Saved' : 'Draft'}
+          </div>
         </div>`;
       }
       return '';
     }
 
     function sendQuick(text) {
+      if (isStreaming) return;
       document.getElementById('chatInput').value = text;
-      document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+      document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+
+    function processSseChunk(chunk, botDiv) {
+      const evMatch = chunk.match(/^event:\s*(.+)$/m);
+      const dataMatch = chunk.match(/^data:\s*(.+)$/m);
+      if (!evMatch || !dataMatch) return;
+      const ev = evMatch[1].trim();
+      const d = JSON.parse(dataMatch[1]);
+      if (ev === 'session') sessionId = d.session_id;
+      if (ev === 'tool_call') {
+        botDiv.innerHTML = `<div class="thinking-row">
+          <span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>Running <code class="md-code">${esc(d.name)}</code></span>
+        </div>`;
+        scrollChatToBottom();
+      }
+      if (ev === 'final') {
+        const body = renderMarkdown(d.text || '');
+        const cards = (d.cards || []).map(renderCard).join('');
+        botDiv.innerHTML = (body ? `<div class="md-body">${body}</div>` : '') + cards;
+        refreshDashboard();
+        scrollChatToBottom();
+      }
+      if (ev === 'error') {
+        botDiv.classList.add('is-error');
+        botDiv.textContent = `Oops: ${d.message || 'Something went wrong.'}`;
+        scrollChatToBottom();
+      }
     }
 
     document.getElementById('chatForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isStreaming) return;
       const input = document.getElementById('chatInput');
+      const sendBtn = document.getElementById('sendBtn');
       const msg = input.value.trim();
       if (!msg && !pendingImageB64) return;
+
+      isStreaming = true;
+      sendBtn.disabled = true;
       input.value = '';
+      markThreadActive();
 
       const messagesEl = document.getElementById('messages');
       const thumbHtml = pendingImageB64
-        ? `<img src="${pendingImageB64}" class="w-40 max-h-40 object-cover rounded-xl border-2 border-white mb-1.5" />`
+        ? `<img src="${pendingImageB64}" alt="Uploaded meal or fridge" class="upload-thumb" />`
         : '';
-      messagesEl.insertAdjacentHTML('beforeend',
-        `<div class="ml-auto max-w-[85%] bg-orange-500 text-white font-medium border-2 border-stone-900 shadow-[3px_3px_0px_#1F1A17] rounded-2xl px-4 py-2.5 text-sm">${thumbHtml}<div>${(msg || '📸 Analyzing photo...').replace(/</g, '&lt;')}</div></div>`
+      messagesEl.insertAdjacentHTML(
+        'beforeend',
+        `<div class="msg-row msg-row--user"><div class="bubble-user">${thumbHtml}<div>${esc(msg || 'Analyze this photo')}</div></div></div>`
       );
 
-      const gif = THINKING_GIFS[Math.floor(Math.random() * THINKING_GIFS.length)];
-      const botDiv = document.createElement('div');
-      botDiv.className = 'eclectic-card rounded-3xl p-4 text-sm text-stone-800';
-      botDiv.innerHTML = `<div class="flex items-center gap-3">
-        <img src="${gif}" alt="Cooking..." class="w-12 h-10 object-cover rounded-xl border-2 border-stone-900" onerror="this.style.display='none'" />
-        <span class="font-semibold text-stone-700 animate-pulse">🍳 Chef Dumpling is whipping up an answer...</span>
-      </div>`;
-      messagesEl.appendChild(botDiv);
-      window.scrollTo(0, document.body.scrollHeight);
+      const botRow = document.createElement('div');
+      botRow.className = 'msg-row';
+      botRow.innerHTML = `
+        <div class="msg-avatar">
+          <img src="/static/assets/chef-mascot.jpg" alt="Chef Dumpling" onerror="this.parentElement.textContent='🥟'" />
+        </div>
+        <div class="bubble-bot">
+          <div class="thinking-row">
+            <span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Chef Dumpling is thinking</span>
+          </div>
+        </div>`;
+      const botDiv = botRow.querySelector('.bubble-bot');
+      messagesEl.appendChild(botRow);
+      scrollChatToBottom();
 
       const payload = { message: msg || 'Analyze this photo', session_id: sessionId };
       if (pendingImageB64) {
         payload.image_base64 = pendingImageB64;
         payload.image_mime_type = pendingImageMime;
-        pendingImageB64 = null;
-        document.getElementById('photoPreview').classList.add('hidden');
-        document.getElementById('photoInput').value = '';
+        clearPhoto();
       }
 
-      const res = await fetch('/api/chat/stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const chunks = buf.split('\n\n');
-        buf = chunks.pop();
-        for (const chunk of chunks) {
-          const evMatch = chunk.match(/^event:\s*(.+)$/m);
-          const dataMatch = chunk.match(/^data:\s*(.+)$/m);
-          if (!evMatch || !dataMatch) continue;
-          const ev = evMatch[1].trim();
-          const d = JSON.parse(dataMatch[1]);
-          if (ev === 'session') sessionId = d.session_id;
-          if (ev === 'tool_call') {
-            botDiv.innerHTML = `<div class="flex items-center gap-3">
-              <img src="${gif}" alt="Cooking..." class="w-12 h-10 object-cover rounded-xl border-2 border-stone-900" onerror="this.style.display='none'" />
-              <span class="font-semibold text-stone-700">🔪 Running <code class="bg-amber-100 px-1.5 py-0.5 rounded">${d.name}</code>...</span>
-            </div>`;
-          }
-          if (ev === 'final') {
-            botDiv.innerHTML = `<div class="space-y-1">${renderMarkdown(d.text || '')}</div>` + (d.cards || []).map(renderCard).join('');
-            refreshDashboard();
-          }
-          if (ev === 'error') botDiv.textContent = `Oops! ${d.message}`;
+      try {
+        const res = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok || !res.body) {
+          throw new Error(`Server returned HTTP ${res.status}`);
         }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const chunks = buf.split('\n\n');
+          buf = chunks.pop();
+          for (const chunk of chunks) {
+            processSseChunk(chunk, botDiv);
+          }
+        }
+        if (buf.trim()) processSseChunk(buf, botDiv);
+      } catch (err) {
+        botDiv.classList.add('is-error');
+        botDiv.textContent = `Could not reach Chef Dumpling (${err.message}). Please try again.`;
+      } finally {
+        isStreaming = false;
+        sendBtn.disabled = false;
+        scrollChatToBottom();
       }
-      window.scrollTo(0, document.body.scrollHeight);
     });
 
     refreshDashboard();
