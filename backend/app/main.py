@@ -88,6 +88,15 @@ class MealConfirmCreate(BaseModel):
     fridge_items_used: list[str] = []
 
 
+class ProfilePatch(BaseModel):
+    weekly_food_budget: float | None = None
+    daily_kcal_target: int | None = None
+    protein_target_g: int | None = None
+    currency: str | None = None
+    dietary_rules: list[str] | None = None
+    home_location: str | None = None
+
+
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     return {"status": "ok", "model": settings.gemini_model, "storage": settings.storage_backend}
@@ -129,6 +138,29 @@ async def get_dashboard(request: Request) -> dict[str, Any]:
         "insights": insights.model_dump(mode="json"),
         "weekly_plan": plan.model_dump(mode="json") if plan else None,
     }
+
+
+@app.patch("/api/actions/profile")
+async def patch_profile(body: ProfilePatch, request: Request) -> dict[str, Any]:
+    """Deterministic 1-tap profile update (weekly budget, daily calorie target, currency, etc.)."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    profile = repo.get_profile(user_id)
+    if body.weekly_food_budget is not None and body.weekly_food_budget > 0:
+        profile.weekly_food_budget = round(float(body.weekly_food_budget), 2)
+    if body.daily_kcal_target is not None and body.daily_kcal_target > 0:
+        profile.daily_kcal_target = int(body.daily_kcal_target)
+    if body.protein_target_g is not None and body.protein_target_g > 0:
+        profile.protein_target_g = int(body.protein_target_g)
+    if body.currency:
+        profile.currency = body.currency.strip().upper()
+    if body.dietary_rules is not None:
+        profile.dietary_rules = [r.strip() for r in body.dietary_rules if r.strip()]
+    if body.home_location:
+        profile.home_location = body.home_location.strip()
+    saved = repo.save_profile(profile)
+    log_audit_event("profile_patched_direct", user_id, weekly_food_budget=saved.weekly_food_budget)
+    return {"status": "ok", "profile": saved.model_dump(mode="json")}
 
 
 @app.post("/api/actions/meals")
@@ -262,10 +294,11 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
             session_id=session_id,
             state={"user_id": user_id, "ui_cards": [], "turn_tool_calls": 0, "skills_loaded": []},
         )
-    else:
-        existing.state["user_id"] = user_id
-        existing.state["ui_cards"] = []
-        existing.state["turn_tool_calls"] = 0
+    turn_state_delta: dict[str, Any] = {
+        "user_id": user_id,
+        "ui_cards": [],
+        "turn_tool_calls": 0,
+    }
 
     parts: list[types.Part] = [types.Part.from_text(text=body.message)]
     if body.image_base64:
@@ -287,7 +320,10 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
         try:
             with tracer.start_as_current_span("meal_agent.turn") as span:
                 async for event in runner.run_async(
-                    user_id=user_id, session_id=session_id, new_message=content
+                    user_id=user_id,
+                    session_id=session_id,
+                    new_message=content,
+                    state_delta=turn_state_delta,
                 ):
                     if event.content and event.content.parts:
                         for part in event.content.parts:

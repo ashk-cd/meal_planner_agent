@@ -134,3 +134,104 @@ def test_adk_mono_agent_loads_all_five_skills() -> None:
     agent = create_meal_planner_agent()
     assert agent.name == "meal_planner_agent"
     assert agent.model == "gemini-4-neon"
+
+
+def test_update_user_profile_weekly_budget(tmp_path: Path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from app.tools import meal_tools
+
+    repo = LocalJsonRepository(tmp_path / "profile.json", seed_demo=False)
+    monkeypatch.setattr(meal_tools, "get_repository", lambda: repo)
+    ctx = SimpleNamespace(state={"user_id": "u-budget", "ui_cards": []})
+
+    res = meal_tools.update_user_profile(ctx, weekly_food_budget=50.0, daily_kcal_target=1750)
+    assert res["status"] == "ok"
+    assert res["data"]["weekly_food_budget"] == 50.0
+    assert res["data"]["daily_kcal_target"] == 1750
+
+    ins = meal_tools.compute_weekly_insights(ctx, days=7)["data"]
+    assert ins["weekly_budget"] == 50.0
+    assert ins["target_daily_kcal"] == 1750
+
+
+def test_chat_stream_resets_per_turn_session_state(monkeypatch) -> None:
+    """InMemorySessionService.get_session returns a deep copy; per-turn state must reset via state_delta."""
+    import asyncio
+
+    from app import main as main_mod
+    from google.adk.events import Event, EventActions
+    from google.adk.sessions import InMemorySessionService
+
+    svc = InMemorySessionService()
+    monkeypatch.setattr(main_mod, "session_service", svc)
+
+    turn_num = 0
+
+    async def fake_run_async(*, user_id, session_id, new_message, state_delta=None, **_kwargs):
+        nonlocal turn_num
+        turn_num += 1
+        sess = await svc.get_session(
+            app_name=main_mod.settings.app_name, user_id=user_id, session_id=session_id
+        )
+        assert sess is not None
+        if state_delta:
+            await svc.append_event(
+                sess,
+                Event(
+                    invocation_id=f"inv_user_{turn_num}",
+                    author="user",
+                    actions=EventActions(state_delta=state_delta),
+                ),
+            )
+            sess = await svc.get_session(
+                app_name=main_mod.settings.app_name, user_id=user_id, session_id=session_id
+            )
+        cards = list(sess.state.get("ui_cards") or [])
+        cards.append({"type": "MealLogConfirmCard", "data": {"name": f"Meal {turn_num}"}})
+        await svc.append_event(
+            sess,
+            Event(
+                invocation_id=f"inv_tool_{turn_num}",
+                author="meal_planner_agent",
+                actions=EventActions(
+                    state_delta={
+                        "ui_cards": cards,
+                        "turn_tool_calls": int(sess.state.get("turn_tool_calls", 0)) + 1,
+                    }
+                ),
+            ),
+        )
+        if False:
+            yield  # pragma: no cover
+
+    monkeypatch.setattr(main_mod.runner, "run_async", fake_run_async)
+
+    class _DummyReq:
+        def __init__(self) -> None:
+            self.headers: dict[str, str] = {}
+
+    async def _run_turn(msg: str, sid: str) -> dict:
+        import json
+
+        resp = await main_mod.chat_stream(main_mod.ChatRequest(message=msg, session_id=sid), _DummyReq())
+        chunks = [chunk async for chunk in resp.body_iterator]
+        raw = "".join(chunks)
+        for block in raw.split("\n\n"):
+            if block.startswith("event: final\n"):
+                return json.loads(block.split("data: ", 1)[1])
+        raise AssertionError(f"No final SSE event in {raw!r}")
+
+    async def _exercise() -> None:
+        first = await _run_turn("orange", "sess_multi")
+        second = await _run_turn("chicken", "sess_multi")
+        assert [c["data"]["name"] for c in first["cards"]] == ["Meal 1"]
+        assert [c["data"]["name"] for c in second["cards"]] == ["Meal 2"]
+        final_sess = await svc.get_session(
+            app_name=main_mod.settings.app_name,
+            user_id=main_mod.settings.default_user_id,
+            session_id="sess_multi",
+        )
+        assert final_sess.state["turn_tool_calls"] == 1
+
+    asyncio.run(_exercise())
