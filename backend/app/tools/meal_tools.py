@@ -310,12 +310,19 @@ def get_recent_order_history(tool_context: ToolContext, days: int = 14) -> dict[
     ).model_dump()
 
 
+def _canonical_week_start(week_start: str = "") -> str:
+    """Always normalize any date string to that week's Monday (YYYY-MM-DD) so Plan tab always finds it."""
+    try:
+        ref = date.fromisoformat(week_start.strip()) if week_start.strip() else date.today()
+    except ValueError:
+        ref = date.today()
+    return (ref - timedelta(days=ref.weekday())).isoformat()
+
+
 def get_weekly_plan(tool_context: ToolContext, week_start: str = "") -> dict[str, Any]:
     """Fetch the saved weekly meal plan (defaults to current week's Monday)."""
     repo = get_repository()
-    today = date.today()
-    monday = today - timedelta(days=today.weekday())
-    key = week_start or monday.isoformat()
+    key = _canonical_week_start(week_start)
     plan = repo.get_weekly_plan(_uid(tool_context), key)
     if not plan:
         return ToolResult(
@@ -368,9 +375,7 @@ def save_weekly_plan(
     source (cooked|ordered), title, estimated_kcal, estimated_cost, effort_mins.
     Requires confirmed=True before overwriting the week's plan.
     """
-    today = date.today()
-    monday = today - timedelta(days=today.weekday())
-    key = week_start or monday.isoformat()
+    key = _canonical_week_start(week_start)
 
     try:
         parsed_slots = [WeeklyPlanSlot.model_validate(_normalize_plan_slot(s)) for s in slots]
@@ -404,18 +409,20 @@ def save_weekly_plan(
         ordered_count=sum(1 for s in parsed_slots if s.source == "ordered"),
     )
 
-    if not confirmed:
+    repo = get_repository()
+    user_id = _uid(tool_context)
+    existing_plan = repo.get_weekly_plan(user_id, key)
+
+    if existing_plan is not None and not confirmed:
         draft = {**plan.model_dump(mode="json"), "saved": False}
         _emit_card(tool_context, "WeeklyPlanCard", draft)
         return ToolResult(
             status="needs_confirmation",
             card_type="WeeklyPlanCard",
             data=draft,
-            error_hint="Present the draft WeeklyPlanCard and ask user to confirm before overwriting.",
+            error_hint="An existing plan exists for this week; present the draft WeeklyPlanCard with Save Plan button.",
         ).model_dump()
 
-    repo = get_repository()
-    user_id = _uid(tool_context)
     saved = repo.save_weekly_plan(user_id, plan)
     log_audit_event(
         "weekly_plan_saved",

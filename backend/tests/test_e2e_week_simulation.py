@@ -101,20 +101,26 @@ def test_full_one_week_e2e_simulation(tmp_path: Path, monkeypatch: Any) -> None:
         {"name": "Broccoli", "quantity": "2 heads", "already_in_fridge": False},
     ]
 
-    # First call without confirmed=True MUST trigger HITL gate
-    draft_plan = meal_tools.save_weekly_plan(
-        ctx, slots=plan_slots, grocery_list=groceries, week_start=week_start.isoformat(), confirmed=False
-    )
-    assert draft_plan["status"] == "needs_confirmation"
-
-    # Second call with confirmed=True persists the 7-day plan
+    # First save when no plan exists yet auto-saves immediately so the Plan tab populates right away
     saved_plan = meal_tools.save_weekly_plan(
-        ctx, slots=plan_slots, grocery_list=groceries, week_start=week_start.isoformat(), confirmed=True
+        ctx, slots=plan_slots, grocery_list=groceries, week_start=week_start.isoformat(), confirmed=False
     )
     assert saved_plan["status"] == "ok"
     assert saved_plan["data"]["cooked_count"] == 4
     assert saved_plan["data"]["ordered_count"] == 3
     assert saved_plan["data"]["total_estimated_cost"] == 70.0
+
+    # Attempting to overwrite an existing saved plan without confirmed=True triggers the HITL gate
+    overwrite_draft = meal_tools.save_weekly_plan(
+        ctx, slots=plan_slots, grocery_list=groceries, week_start=week_start.isoformat(), confirmed=False
+    )
+    assert overwrite_draft["status"] == "needs_confirmation"
+
+    # Confirming the overwrite persists cleanly
+    overwrite_saved = meal_tools.save_weekly_plan(
+        ctx, slots=plan_slots, grocery_list=groceries, week_start=week_start.isoformat(), confirmed=True
+    )
+    assert overwrite_saved["status"] == "ok"
 
     # ------------------------------------------------------------------
     # STEP 3 & 4: Simulate 7 Days of Cooking & Ordering (14 meals total)

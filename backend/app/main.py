@@ -20,7 +20,16 @@ from pydantic import BaseModel
 
 from app.agent import runner, session_service
 from app.config import get_settings
-from app.models import FridgeItem, FridgeStatus, MealLog, MealSlot, MealSource
+from app.models import (
+    FridgeItem,
+    FridgeStatus,
+    GroceryItem,
+    MealLog,
+    MealSlot,
+    MealSource,
+    WeeklyPlan,
+    WeeklyPlanSlot,
+)
 from app.models.schemas import FridgeCategory
 from app.storage import get_repository
 from app.telemetry import log_audit_event, setup_telemetry
@@ -97,6 +106,12 @@ class ProfilePatch(BaseModel):
     home_location: str | None = None
 
 
+class WeeklyPlanSaveBody(BaseModel):
+    week_start: str = ""
+    slots: list[dict[str, Any]]
+    grocery_list: list[dict[str, Any]] = []
+
+
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     return {"status": "ok", "model": settings.gemini_model, "storage": settings.storage_backend}
@@ -138,6 +153,22 @@ async def get_dashboard(request: Request) -> dict[str, Any]:
         "insights": insights.model_dump(mode="json"),
         "weekly_plan": plan.model_dump(mode="json") if plan else None,
     }
+
+
+@app.post("/api/actions/plan")
+async def save_plan_direct(body: WeeklyPlanSaveBody, request: Request) -> dict[str, Any]:
+    """Deterministic 1-tap Save Plan button for draft WeeklyPlanCard."""
+    user_id = _resolve_user_id(request)
+    repo = get_repository()
+    today = date.today()
+    monday = (today - timedelta(days=today.weekday())).isoformat()
+    key = body.week_start or monday
+    parsed_slots = [WeeklyPlanSlot.model_validate(s) for s in body.slots]
+    parsed_groceries = [GroceryItem.model_validate(g) for g in body.grocery_list]
+    plan = WeeklyPlan(week_start=key, slots=parsed_slots, grocery_list=parsed_groceries)
+    saved = repo.save_weekly_plan(user_id, plan)
+    log_audit_event("weekly_plan_confirmed_direct", user_id, week_start=key, meals=len(saved.slots))
+    return {"status": "ok", "plan": saved.model_dump(mode="json")}
 
 
 @app.patch("/api/actions/profile")

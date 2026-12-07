@@ -2966,17 +2966,47 @@
       }
       if (card.type === 'WeeklyPlanCard') {
         const slots = d.slots || [];
+        const key = `plan_${++draftSeq}`;
+        cardDraftStore[key] = d;
+        const planBtn = d.saved
+          ? `<button type="button" class="btn-link" onclick="switchTab('plan')">Open Plan &rarr;</button>`
+          : `<button type="button" class="btn-tactile btn-matcha mini-btn" onclick="confirmPlanDraft('${key}', this)">Save Plan</button>`;
         return `<div class="agent-card agent-card--plan tabular">
           <div class="agent-card-head" style="align-items:center;">
             <span class="agent-card-title" style="font-size:14px;">Weekly Plan (${slots.length} meals)</span>
-            <span style="font-weight:800;">🍳 ${d.cooked_count} &middot; 🛵 ${d.ordered_count}</span>
+            ${planBtn}
           </div>
           <div class="muted-note" style="margin-top:4px;color:var(--ink-2);">
-            Est. spend: <strong>${esc(d.total_estimated_cost)}</strong> &middot; Effort: <strong>${esc(d.total_effort_mins)}m</strong> &middot; ${d.saved ? 'Saved' : 'Draft'}
+            🍳 ${d.cooked_count} &middot; 🛵 ${d.ordered_count} &middot; Est. spend: <strong>${esc(d.total_estimated_cost)}</strong> &middot; Effort: <strong>${esc(d.total_effort_mins)}m</strong>
           </div>
         </div>`;
       }
       return '';
+    }
+
+    async function confirmPlanDraft(draftKey, btn) {
+      const draft = cardDraftStore[draftKey];
+      if (!draft) return;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/actions/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            week_start: draft.week_start || '',
+            slots: draft.slots || [],
+            grocery_list: draft.grocery_list || [],
+          }),
+        });
+        if (!res.ok) throw new Error('Save failed');
+        btn.textContent = 'Saved ✓';
+        await refreshDashboard();
+        switchTab('plan');
+      } catch {
+        btn.disabled = false;
+        btn.textContent = 'Retry Save';
+      }
     }
 
     async function editWeeklyBudget(currentBudget, currency) {
