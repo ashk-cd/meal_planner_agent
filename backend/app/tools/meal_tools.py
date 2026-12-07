@@ -67,6 +67,7 @@ def log_meal(
     fridge_items_used: list[str] | None = None,
     confidence: float = 0.9,
     confirmed: bool = False,
+    date_key: str = "",
 ) -> dict[str, Any]:
     """Log a cooked or ordered meal, decrement matched fridge items, and return the updated daily budget.
 
@@ -104,7 +105,9 @@ def log_meal(
         ).model_dump()
 
     repo = get_repository()
+    target_date_str = date_key or date.today().isoformat()
     meal = MealLog(
+        date_key=target_date_str,
         name=name,
         source=source,
         calories=calories,
@@ -125,7 +128,7 @@ def log_meal(
         if source == "cooked" and fridge_items_used
         else []
     )
-    daily = repo.get_daily_summary(user_id, date.today())
+    daily = repo.get_daily_summary(user_id, date.fromisoformat(target_date_str))
 
     log_audit_event(
         "meal_logged",
