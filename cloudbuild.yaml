@@ -47,7 +47,7 @@ steps:
       - --platform=managed
       - --no-invoker-iam-check
       - --timeout=300
-      - --set-env-vars=ENV=staging,STORAGE_BACKEND=firestore,ENABLE_OTEL_CLOUD_TRACE=true,GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${_REGION}
+      - --set-env-vars=ENV=staging,GEMINI_MODEL=gemini-4-neon,STORAGE_BACKEND=firestore,ENABLE_OTEL_CLOUD_TRACE=true,GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=global
 
 images:
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}

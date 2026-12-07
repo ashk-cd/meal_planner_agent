@@ -133,4 +133,4 @@ def test_adk_mono_agent_loads_all_five_skills() -> None:
 
     agent = create_meal_planner_agent()
     assert agent.name == "meal_planner_agent"
-    assert agent.model == "gemini-2.5-flash"
+    assert agent.model == "gemini-4-neon"

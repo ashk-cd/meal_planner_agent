@@ -13,11 +13,11 @@ class Settings(BaseSettings):
     env: Literal["local", "staging", "prod"] = "local"
     port: int = 8080
 
-    # Model & Vertex AI configuration
-    gemini_model: str = "gemini-2.5-flash"
+    # Model & Vertex AI configuration (Gemini 4 Neon runs on the global Vertex AI endpoint)
+    gemini_model: str = "gemini-4-neon"
     google_genai_use_vertexai: bool = True
     google_cloud_project: str = "ces-japac-demos"
-    google_cloud_location: str = "us-central1"
+    google_cloud_location: str = "global"
     google_api_key: str | None = None
 
     # Storage backend: "local" uses a JSON file for zero-setup dev; "firestore" uses GCP Firestore
