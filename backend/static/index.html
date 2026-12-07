@@ -3005,6 +3005,19 @@
       document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
     }
 
+    const TOOL_STATUS_LABEL = {
+      get_daily_summary: 'Checking today’s calories...',
+      log_meal: 'Logging your meal...',
+      get_fridge_inventory: 'Peeking into your pantry...',
+      upsert_fridge_items: 'Updating your pantry...',
+      mark_fridge_item_status: 'Updating pantry item...',
+      compute_weekly_insights: 'Crunching your weekly stats...',
+      get_recent_order_history: 'Reviewing your recent orders...',
+      get_weekly_plan: 'Checking your weekly menu...',
+      save_weekly_plan: 'Building your 7-day menu...',
+      update_user_profile: 'Saving your preferences...',
+    };
+
     function processSseChunk(chunk, botDiv) {
       const evMatch = chunk.match(/^event:\s*(.+)$/m);
       const dataMatch = chunk.match(/^data:\s*(.+)$/m);
@@ -3013,9 +3026,10 @@
       const d = JSON.parse(dataMatch[1]);
       if (ev === 'session') sessionId = d.session_id;
       if (ev === 'tool_call') {
+        const label = TOOL_STATUS_LABEL[d.name] || 'Chef Dumpling is cooking up an answer...';
         botDiv.innerHTML = `<div class="thinking-row">
           <span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span>Running <code class="md-code">${esc(d.name)}</code></span>
+          <span>${esc(label)}</span>
         </div>`;
         scrollChatToBottom();
       }

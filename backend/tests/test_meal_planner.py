@@ -155,6 +155,30 @@ def test_update_user_profile_weekly_budget(tmp_path: Path, monkeypatch) -> None:
     assert ins["target_daily_kcal"] == 1750
 
 
+def test_save_weekly_plan_normalizes_llm_field_aliases(tmp_path: Path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from app.tools import meal_tools
+
+    repo = LocalJsonRepository(tmp_path / "plan.json", seed_demo=False)
+    monkeypatch.setattr(meal_tools, "get_repository", lambda: repo)
+    ctx = SimpleNamespace(state={"user_id": "u-plan", "ui_cards": []})
+
+    res = meal_tools.save_weekly_plan(
+        ctx,
+        slots=[
+            {"day": "Mon", "meal_slot": "breakfast", "source": "cooked", "name": "Pepper Omelette", "calories": 420, "cost": 3.5, "effort": 10},
+            {"day": "Tue", "meal_slot": "dinner", "source": "order", "dish": "Poke Bowl", "kcal": 610, "price": 13.0, "mins": 4},
+        ],
+        grocery_list=["Bread", {"item": "Spinach", "qty": "1 pack"}],
+        confirmed=True,
+    )
+    assert res["status"] == "ok"
+    assert res["data"]["cooked_count"] == 1
+    assert res["data"]["ordered_count"] == 1
+    assert res["data"]["total_estimated_cost"] == 16.5
+
+
 def test_chat_stream_resets_per_turn_session_state(monkeypatch) -> None:
     """InMemorySessionService.get_session returns a deep copy; per-turn state must reset via state_delta."""
     import asyncio

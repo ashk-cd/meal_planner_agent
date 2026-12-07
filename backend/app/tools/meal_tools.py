@@ -326,6 +326,35 @@ def get_weekly_plan(tool_context: ToolContext, week_start: str = "") -> dict[str
     return ToolResult(status="ok", card_type="WeeklyPlanCard", data=payload).model_dump()
 
 
+def _normalize_plan_slot(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize common LLM field aliases so save_weekly_plan never fails on key-name drift."""
+    raw_slot = str(raw.get("meal_slot") or raw.get("slot") or "dinner").strip().lower()
+    if raw_slot not in ("breakfast", "lunch", "dinner", "snack"):
+        raw_slot = "dinner"
+    raw_src = str(raw.get("source") or "cooked").strip().lower()
+    source = "ordered" if "order" in raw_src or "takeout" in raw_src or "dine" in raw_src else "cooked"
+    title = str(
+        raw.get("title")
+        or raw.get("name")
+        or raw.get("meal")
+        or raw.get("dish")
+        or "Planned Meal"
+    ).strip()
+    kcal = raw.get("estimated_kcal", raw.get("calories", raw.get("kcal", 550)))
+    cost = raw.get("estimated_cost", raw.get("cost", raw.get("price", 8.0)))
+    effort = raw.get("effort_mins", raw.get("effort", raw.get("prep_mins", raw.get("mins", 15 if source == "cooked" else 5))))
+    return {
+        "day": str(raw.get("day") or "Monday").strip(),
+        "meal_slot": raw_slot,
+        "source": source,
+        "title": title,
+        "estimated_kcal": max(0, round(float(kcal))),
+        "estimated_cost": max(0.0, round(float(cost), 2)),
+        "effort_mins": max(0, round(float(effort))),
+        "uses_fridge_items": list(raw.get("uses_fridge_items") or raw.get("fridge_items") or []),
+    }
+
+
 def save_weekly_plan(
     tool_context: ToolContext,
     slots: list[dict[str, Any]],
@@ -335,14 +364,36 @@ def save_weekly_plan(
 ) -> dict[str, Any]:
     """Save a 7-day meal plan (cook vs. order slots) + deduplicated grocery list.
 
+    Each slot dict should contain: day, meal_slot (breakfast|lunch|dinner|snack),
+    source (cooked|ordered), title, estimated_kcal, estimated_cost, effort_mins.
     Requires confirmed=True before overwriting the week's plan.
     """
     today = date.today()
     monday = today - timedelta(days=today.weekday())
     key = week_start or monday.isoformat()
 
-    parsed_slots = [WeeklyPlanSlot.model_validate(s) for s in slots]
-    parsed_groceries = [GroceryItem.model_validate(g) for g in (grocery_list or [])]
+    try:
+        parsed_slots = [WeeklyPlanSlot.model_validate(_normalize_plan_slot(s)) for s in slots]
+        parsed_groceries: list[GroceryItem] = []
+        for g in grocery_list or []:
+            if isinstance(g, str):
+                parsed_groceries.append(GroceryItem(name=g.strip()))
+            elif isinstance(g, dict):
+                parsed_groceries.append(
+                    GroceryItem.model_validate(
+                        {
+                            "name": str(g.get("name") or g.get("item") or "Grocery item").strip(),
+                            "quantity": str(g.get("quantity") or g.get("qty") or "1"),
+                            "checked": bool(g.get("checked", False)),
+                            "already_in_fridge": bool(g.get("already_in_fridge", False)),
+                        }
+                    )
+                )
+    except Exception as exc:  # noqa: BLE001
+        return ToolResult(
+            status="error",
+            error_hint=f"Invalid meal plan slot format ({exc}). Use keys: day, meal_slot, source, title, estimated_kcal, estimated_cost, effort_mins.",
+        ).model_dump()
     plan = WeeklyPlan(
         week_start=key,
         slots=parsed_slots,
