@@ -1,0 +1,78 @@
+# Deploy ADK Mono-Agent to Vertex AI Agent Engine + Eclectic Web UI to Cloud Run
+substitutions:
+  _REGION: us-central1
+  _SERVICE: meal-planner-api
+  _REPO: meal-planner
+  _TAG: latest
+
+steps:
+  # 1. Lint & Unit + 1-Week E2E Simulation Tests
+  - id: test
+    name: python:3.13-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install --no-cache-dir -e ".[dev]"
+        ruff check backend/
+        PYTHONPATH=backend pytest -v
+
+  # 2. Deploy ADK Mono-Agent to Vertex AI Agent Engine (with Cloud Trace enabled)
+  - id: deploy-agent-engine
+    name: python:3.13-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install --no-cache-dir google-adk google-cloud-aiplatform[agent_engines,adk] pydantic pydantic-settings google-cloud-firestore opentelemetry-api opentelemetry-sdk opentelemetry-exporter-gcp-trace
+        cat > backend/app/.env <<EOF
+        GEMINI_MODEL=gemini-4-neon
+        GOOGLE_GENAI_USE_VERTEXAI=TRUE
+        GOOGLE_CLOUD_PROJECT=${PROJECT_ID}
+        GOOGLE_CLOUD_LOCATION=global
+        STORAGE_BACKEND=firestore
+        ENABLE_OTEL_CLOUD_TRACE=true
+        EOF
+        PYTHONPATH=backend adk deploy agent_engine \
+          --project=${PROJECT_ID} \
+          --region=${_REGION} \
+          --display_name=meal-planner-agent \
+          --update_if_exists \
+          --trace_to_cloud \
+          backend/app
+
+  # 3. Build & Push Cloud Run Web UI container
+  - id: build-ui
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - backend/Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${_TAG}
+      - .
+
+  - id: push-ui
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${_TAG}
+
+  # 4. Deploy Eclectic Munch & Match Web UI to Cloud Run (Firestore + Gemini 4 Neon + Cloud Trace)
+  - id: deploy-cloud-run
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${_TAG}
+      - --region=${_REGION}
+      - --platform=managed
+      - --no-invoker-iam-check
+      - --timeout=300
+      - --set-env-vars=ENV=prod,GEMINI_MODEL=gemini-4-neon,STORAGE_BACKEND=firestore,ENABLE_OTEL_CLOUD_TRACE=true,GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=global
+
+timeout: 1800s
+options:
+  logging: CLOUD_LOGGING_ONLY
